@@ -1,0 +1,2263 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Workbench — Switches, Transistors &amp; 74xx Logic Lab</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e32',
+                            900: '#0f172a',
+                            950: '#080d1a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Animated current flow dashes along conducting wires */
+        @keyframes flowForward {
+            to {
+                stroke-dashoffset: -24;
+            }
+        }
+        .current-flow {
+            stroke-dasharray: 6 6;
+            animation: flowForward 0.55s linear infinite;
+        }
+        .current-flow-slow {
+            stroke-dasharray: 4 8;
+            animation: flowForward 1.1s linear infinite;
+        }
+
+        /* Custom subtle scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #080d1a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+
+        .interactive-switch {
+            cursor: pointer;
+            transition: transform 0.12s ease;
+        }
+        .interactive-switch:hover {
+            filter: brightness(1.15);
+        }
+        .interactive-switch:active {
+            transform: scale(0.97);
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-200 font-sans min-h-screen flex flex-col selection:bg-cyan-500/30">
+
+    <!-- Top Lab Header & Section Selector -->
+    <header class="bg-slate-900/95 backdrop-blur border-b border-slate-800 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <!-- Brand Title -->
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/40 flex items-center justify-center text-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.2)]">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="9"/>
+                            <path d="M9 8v8M9 12l5-4M9 12l5 4M5 12h4"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-base sm:text-lg text-white tracking-tight leading-tight">
+                            Digital Workbench <span class="text-xs font-mono font-normal text-amber-400 ml-1">Discrete &amp; TTL 74xx ICs</span>
+                        </h1>
+                        <p class="text-xs text-slate-400">Switches, NPN Transistors, 3-Var AND-OR ICs &amp; 4-Var Universal NAND/NOR ICs</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Four Main Section Tabs -->
+            <nav class="grid grid-cols-2 lg:grid-cols-4 gap-1.5 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
+                <button id="sec1Tab" onclick="selectSection(1)" class="px-2.5 py-2 rounded-lg text-[11px] sm:text-xs font-semibold transition flex items-center justify-center gap-1.5 bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 shadow-sm">
+                    <span class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-[10px] font-mono">SEC 1</span>
+                    <span class="truncate">Switch + LED</span>
+                </button>
+                <button id="sec2Tab" onclick="selectSection(2)" class="px-2.5 py-2 rounded-lg text-[11px] sm:text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-400 hover:text-slate-200 border border-transparent">
+                    <span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono">SEC 2</span>
+                    <span class="truncate">Transistor RTL</span>
+                </button>
+                <button id="sec3Tab" onclick="selectSection(3)" class="px-2.5 py-2 rounded-lg text-[11px] sm:text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-400 hover:text-slate-200 border border-transparent">
+                    <span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono">SEC 3</span>
+                    <span class="truncate">3-Var K-Map (AND-OR)</span>
+                </button>
+                <button id="sec4Tab" onclick="selectSection(4)" class="px-2.5 py-2 rounded-lg text-[11px] sm:text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-400 hover:text-slate-200 border border-transparent">
+                    <span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono">SEC 4</span>
+                    <span class="truncate">4-Var K-Map (NAND/NOR)</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- Gate / Mode Sub-Selector Bar -->
+        <div class="bg-slate-900/60 border-t border-slate-800/80">
+            <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap" id="gateButtonsContainer">
+                    <!-- Gate or Preset buttons injected by JS -->
+                </div>
+                <div class="hidden md:flex items-center gap-4 text-[11px] font-mono text-slate-400">
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-amber-400 inline-block"></span> +5V VCC</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-cyan-400 inline-block"></span> Logic 1 / Active</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-slate-600 inline-block"></span> Logic 0 / GND</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Grid (Sections 1 & 2) -->
+    <main id="discreteLabView" class="flex-1 max-w-7xl w-full mx-auto px-4 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left Panel: Circuit Schematic & Controls (8 cols on lg) -->
+        <section class="lg:col-span-8 flex flex-col gap-4">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span id="badgeSection" class="text-[11px] font-mono px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">SECTION 1 • SWITCH LOGIC</span>
+                        <h2 id="circuitTitle" class="text-base sm:text-lg font-bold text-white">1. AND Gate (Series Switches)</h2>
+                    </div>
+                    <p id="circuitSubtitle" class="text-xs text-slate-400 mt-1">VCC → Switch A → Switch B → 330Ω Resistor → LED → GND</p>
+                </div>
+
+                <!-- Output Status Pill -->
+                <div class="flex items-center gap-3 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 shrink-0">
+                    <div class="text-right">
+                        <div class="text-[10px] font-mono uppercase tracking-wider text-slate-400">Output LED (Y)</div>
+                        <div id="outputStateLabel" class="text-sm font-mono font-bold text-slate-500">0 (OFF)</div>
+                    </div>
+                    <div id="outputIndicatorDot" class="w-4 h-4 rounded-full bg-slate-800 border border-slate-600 transition-all duration-200"></div>
+                </div>
+            </div>
+
+            <!-- Interactive SVG Breadboard / Schematic Canvas -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 sm:p-5 relative overflow-hidden shadow-xl flex-1 flex flex-col justify-between min-h-[390px]">
+                <!-- Subtle PCB Grid Pattern -->
+                <div class="absolute inset-0 opacity-20 pointer-events-none" style="background-image: radial-gradient(#38bdf8 1px, transparent 1px); background-size: 20px 20px;"></div>
+
+                <!-- Top Hint Bar -->
+                <div class="relative z-10 flex items-center justify-between text-[11px] text-slate-400 mb-2">
+                    <span class="flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"/></svg>
+                        Click any switch directly on the circuit or use the control buttons below
+                    </span>
+                    <span id="booleanExprPill" class="font-mono text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded">Y = A · B</span>
+                </div>
+
+                <!-- Dynamic SVG Diagram Container -->
+                <div id="svgStage" class="relative z-10 w-full flex-1 flex items-center justify-center my-auto">
+                    <!-- Rendered via JS -->
+                </div>
+
+                <!-- Bottom Tactile Switch Control Bar -->
+                <div class="relative z-10 mt-3 pt-3 border-t border-slate-800/90 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 flex-wrap" id="tactileControls">
+                        <!-- Tactile Switch A & Switch B buttons injected here -->
+                    </div>
+                    <button onclick="resetSwitches()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-300 transition">
+                        Reset Inputs (0)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step-by-Step Live Circuit Physics Explanation -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                <div class="flex items-center gap-2 mb-1.5">
+                    <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Live Circuit Behavior & Current Path Analysis</h3>
+                </div>
+                <p id="liveExplanation" class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    Both Switch A and Switch B are OPEN. The series circuit is broken, so no current can flow from +5V to GND. The LED remains OFF.
+                </p>
+            </div>
+        </section>
+
+        <!-- Right Panel: Telemetry, Component Specs & Live Truth Table (4 cols on lg) -->
+        <aside class="lg:col-span-4 flex flex-col gap-4">
+
+            <!-- Electrical Telemetry Card -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center justify-between">
+                    <span>Multimeter & Node Readings</span>
+                    <span class="text-[10px] font-mono text-emerald-400">VCC = +5.0V</span>
+                </h3>
+                <div class="grid grid-cols-2 gap-2.5 font-mono" id="telemetryGrid">
+                    <!-- Telemetry boxes injected by JS -->
+                </div>
+            </div>
+
+            <!-- Live Interactive Truth Table -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex-1 flex flex-col">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Truth Table</h3>
+                    <span class="text-[10px] font-mono text-cyan-400">Click any row to test</span>
+                </div>
+
+                <div class="overflow-hidden rounded-xl border border-slate-800">
+                    <table class="w-full text-center font-mono text-xs" id="truthTable">
+                        <!-- Truth table rows injected by JS -->
+                    </table>
+                </div>
+
+                <!-- Bill of Materials (BOM) for current circuit -->
+                <div class="mt-4 pt-3 border-t border-slate-800/80">
+                    <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Circuit Components Used</h4>
+                    <ul id="bomList" class="space-y-1.5 text-xs text-slate-300">
+                        <!-- BOM items injected by JS -->
+                    </ul>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- K-Map & TTL IC Implementation Workbench (Sections 3 & 4) -->
+    <main id="kmapLabView" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 py-5 flex-col gap-5">
+        <!-- Top K-Map Header & Mode Controls -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span id="kmapSectionBadge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">SECTION 3 • 7404 / 7408 / 7432</span>
+                    <h2 id="kmapTitle" class="text-base sm:text-lg font-bold text-white">3-Variable K-Map Implementation using AND-OR ICs</h2>
+                </div>
+                <p id="kmapSubtitle" class="text-xs text-slate-400 mt-1">Click K-Map cells to cycle 0 → 1 → X (Don't Care). Prime implicants are automatically grouped and synthesized with TTL 74xx ICs.</p>
+            </div>
+
+            <!-- Section 4 Universal Gate Toggle & Output Indicator -->
+            <div class="flex flex-wrap items-center gap-3">
+                <div id="universalModeToggle" class="hidden bg-slate-950 p-1 rounded-xl border border-slate-800 flex items-center gap-1">
+                    <button id="btnModeNand" onclick="setUniversalMode('NAND')" class="px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition">
+                        74LS00 NAND-Only (SOP)
+                    </button>
+                    <button id="btnModeNor" onclick="setUniversalMode('NOR')" class="px-3 py-1.5 rounded-lg text-xs font-mono font-bold text-slate-400 hover:text-white border border-transparent transition">
+                        74LS02 NOR-Only (POS)
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-3 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 shrink-0">
+                    <div class="text-right">
+                        <div class="text-[10px] font-mono uppercase tracking-wider text-slate-400">IC Output Y</div>
+                        <div id="kmapOutputLabel" class="text-sm font-mono font-bold text-slate-500">0 (LOW)</div>
+                    </div>
+                    <div id="kmapOutputDot" class="w-4 h-4 rounded-full bg-slate-800 border border-slate-600 transition-all duration-200"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Middle Grid: Interactive K-Map + Boolean Algebra (Left 5 Cols) & IC Schematic Simulation (Right 7 Cols) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Left Column: Interactive Karnaugh Map & Minimized Equations -->
+            <div class="lg:col-span-5 flex flex-col gap-4">
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Interactive Karnaugh Map</h3>
+                        <span class="text-[11px] font-mono text-cyan-400">Click cell: 0 → 1 → X</span>
+                    </div>
+
+                    <!-- SVG K-Map Grid with Visual Prime Implicant Loops -->
+                    <div id="kmapGridContainer" class="w-full flex items-center justify-center bg-slate-950/90 border border-slate-800/90 rounded-xl p-3">
+                        <!-- Rendered via JS -->
+                    </div>
+
+                    <!-- Group Legend & Minimized Boolean Output -->
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2.5">
+                        <div>
+                            <div class="text-[10px] font-mono uppercase tracking-wider text-slate-400" id="minimizedLabel">Minimized SOP Expression</div>
+                            <div id="minimizedExprText" class="text-sm font-mono font-bold text-emerald-400 mt-0.5 break-words">Y = A·B + B·C + A·C</div>
+                        </div>
+                        <div id="maxtermSummaryBox" class="hidden pt-2 border-t border-slate-800/80">
+                            <div class="text-[10px] font-mono uppercase tracking-wider text-purple-400">Maxterm Notation (ΠM &amp; POS)</div>
+                            <div id="maxtermNotationText" class="text-xs font-mono text-purple-300 mt-0.5 break-words">Y = ΠM(...) • POS: ...</div>
+                        </div>
+                        <div id="universalConversionBox" class="pt-2 border-t border-slate-800/80">
+                            <div class="text-[10px] font-mono uppercase tracking-wider text-amber-400" id="icAlgebraLabel">TTL 7404 / 7408 / 7432 Realization</div>
+                            <div id="icAlgebraText" class="text-xs font-mono text-cyan-300 mt-0.5 break-words">Y = (A·B) + (B·C) + (A·C)</div>
+                        </div>
+                        <div id="primeImplicantBadges" class="flex flex-wrap gap-1.5 pt-1">
+                            <!-- Colored group pills injected by JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- IC Chipset Pinout & Hardware Summary -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">Required TTL 74xx IC Packages</h3>
+                    <div id="icPackageSummary" class="space-y-2 text-xs text-slate-300">
+                        <!-- IC package cards injected by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Live TTL IC Logic Schematic + Input Controls + Truth Table -->
+            <div class="lg:col-span-7 flex flex-col gap-4">
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 relative overflow-hidden flex flex-col justify-between">
+                    <div class="absolute inset-0 opacity-15 pointer-events-none" style="background-image: radial-gradient(#38bdf8 1px, transparent 1px); background-size: 20px 20px;"></div>
+
+                    <div class="relative z-10 flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-300" id="icDiagramHeader">Live IC Gate-Level Implementation (7404 • 7408 • 7432)</span>
+                        <span id="activeMintermBadge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">Active Input: m0 (000)</span>
+                    </div>
+
+                    <!-- Dynamic IC Circuit SVG -->
+                    <div id="icSchematicStage" class="relative z-10 w-full overflow-x-auto flex items-center justify-center bg-slate-950/70 border border-slate-800/80 rounded-xl p-2 min-h-[340px]">
+                        <!-- Rendered via JS -->
+                    </div>
+
+                    <!-- Input Switch Controls (A, B, C, [D]) + Auto-Step -->
+                    <div class="relative z-10 mt-3 pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
+                        <div class="flex items-center gap-2 flex-wrap" id="kmapInputSwitches">
+                            <!-- Input switches injected by JS -->
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="stepKmapInput()" class="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-xs font-mono font-semibold text-cyan-300 transition">
+                                Next Minterm →
+                            </button>
+                            <button onclick="resetKmapInputs()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-300 transition">
+                                Zero (0)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Synchronized Truth Table -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Live Minterm Truth Table</h3>
+                        <span class="text-[11px] font-mono text-slate-400">Click any row to apply inputs to ICs</span>
+                    </div>
+                    <div class="max-h-[230px] overflow-y-auto rounded-xl border border-slate-800">
+                        <table class="w-full text-center font-mono text-xs" id="kmapTruthTable">
+                            <!-- Truth table injected by JS -->
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+    /**
+     * Digital Workbench (Sections 1 to 4)
+     * Section 1: Switch + Resistor + Wire + LED Logic Circuits (AND, OR, NOT, NAND, NOR)
+     * Section 2: NPN Transistor + Switch + Resistor + Wire + LED RTL Circuits (AND, OR, NOT, NAND, NOR)
+     * Section 3: 3-Variable K-Map Minimizer & 7404 / 7408 / 7432 AND-OR IC Implementation
+     * Section 4: 4-Variable K-Map Minimizer & 7400 NAND-only / 7402 NOR-only Universal IC Implementation
+     */
+
+    const appState = {
+        section: 1,          // 1, 2, 3, or 4
+        gate: 'AND',         // Section 1 & 2 gate
+        swA: 0,
+        swB: 0,
+        // Section 3 (3-variable K-map: indices 0..7)
+        kmap3: [0, 0, 0, 1, 0, 1, 1, 1], // Default: Majority Voter / Full Adder Carry Σm(3,5,6,7)
+        preset3: 'MAJ',
+        in3: [0, 0, 0],      // [A, B, C]
+        // Section 4 (4-variable K-map: indices 0..15)
+        kmap4: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], // Default: BCD Invalid Detector Σm(10..15)
+        preset4: 'BCD',
+        universalMode: 'NAND', // 'NAND' (7400) or 'NOR' (7402)
+        in4: [0, 0, 0, 0]    // [A, B, C, D]
+    };
+
+    const GATES = ['AND', 'OR', 'NOT', 'NAND', 'NOR'];
+
+    const PRESETS_3 = [
+        { id: 'MAJ', name: '1. Majority / Carry Σm(3,5,6,7)', vals: [0, 0, 0, 1, 0, 1, 1, 1] },
+        { id: 'SUM', name: '2. Full Adder Sum Σm(1,2,4,7)', vals: [0, 1, 1, 0, 1, 0, 0, 1] },
+        { id: 'DC1', name: '3. With Don\'t Care Σm(0,2,5)+d(7)', vals: [1, 0, 1, 0, 0, 1, 0, 'X'] },
+        { id: 'MUX', name: '4. 2:1 MUX Σm(1,3,6,7)', vals: [0, 1, 0, 1, 0, 0, 1, 1] },
+        { id: 'CLR3', name: 'Clear All (0)', vals: [0, 0, 0, 0, 0, 0, 0, 0] }
+    ];
+
+    const PRESETS_4 = [
+        { id: 'BCD', name: '1. BCD Invalid (>9) Σm(10..15)', vals: [0,0,0,0, 0,0,0,0, 0,0,1,1, 1,1,1,1] },
+        { id: 'PRIME', name: '2. 4-Bit Prime Σm(2,3,5,7,11,13)', vals: [0,0,1,1, 0,1,0,1, 0,0,0,1, 0,1,0,0] },
+        { id: 'QUAD', name: '3. Corner+Center Quads Σm(0,2,5,7,8,10,13,15)', vals: [1,0,1,0, 0,1,0,1, 1,0,1,0, 0,1,0,1] },
+        { id: 'DC4', name: '4. 7-Seg "a" w/ Don\'t Care', vals: [1,0,1,1, 0,1,1,1, 1,1,'X','X', 'X','X','X','X'] },
+        { id: 'CLR4', name: 'Clear All (0)', vals: [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0] }
+    ];
+
+    const GROUP_COLORS = [
+        { stroke: '#06b6d4', fill: 'rgba(6, 182, 212, 0.16)', text: '#22d3ee', badgeBg: 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300' },
+        { stroke: '#10b981', fill: 'rgba(16, 185, 129, 0.16)', text: '#34d399', badgeBg: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' },
+        { stroke: '#f59e0b', fill: 'rgba(245, 158, 11, 0.16)', text: '#fbbf24', badgeBg: 'bg-amber-500/15 border-amber-500/40 text-amber-300' },
+        { stroke: '#a855f7', fill: 'rgba(168, 85, 247, 0.16)', text: '#c084fc', badgeBg: 'bg-purple-500/15 border-purple-500/40 text-purple-300' },
+        { stroke: '#f43f5e', fill: 'rgba(244, 63, 94, 0.16)', text: '#fb7185', badgeBg: 'bg-rose-500/15 border-rose-500/40 text-rose-300' },
+        { stroke: '#3b82f6', fill: 'rgba(59, 130, 246, 0.16)', text: '#60a5fa', badgeBg: 'bg-blue-500/15 border-blue-500/40 text-blue-300' }
+    ];
+
+    // Comprehensive metadata for Sections 1 & 2
+    const CIRCUIT_DATA = {
+        1: {
+            AND: {
+                num: 1,
+                title: '1. AND Gate (Switch + Resistor + Wires + LED)',
+                subtitle: 'Series Switches: +5V VCC → Switch A → Switch B → 330Ω Resistor → LED → GND',
+                expr: 'Y = A · B',
+                singleInput: false,
+                bom: [
+                    '2× SPST Toggle Switches (SW A, SW B in series)',
+                    '1× 330Ω Current-Limiting Resistor (Orange-Orange-Brown)',
+                    '1× 5mm Red/Emerald LED (Vf ≈ 2.0V)',
+                    '5V DC Power Supply & Copper Hookup Wires'
+                ],
+                eval: (a, b) => (a & b),
+                explain: (a, b, y) => {
+                    if (y) return 'Both Switch A (1) and Switch B (1) are CLOSED. A complete series path connects +5V through the 330Ω resistor and LED to GND (~9.1 mA), illuminating the LED (Output = 1).';
+                    if (a && !b) return 'Switch A is CLOSED, but Switch B is OPEN. Because they are wired in series, current stops at Switch B. No current reaches the LED (Output = 0).';
+                    if (!a && b) return 'Switch A is OPEN, blocking current from +5V even though Switch B is CLOSED. Both switches must be closed for an AND gate (Output = 0).';
+                    return 'Both Switch A and Switch B are OPEN. The series circuit is broken, so zero current flows to the LED (Output = 0).';
+                }
+            },
+            OR: {
+                num: 2,
+                title: '2. OR Gate (Switch + Resistor + Wires + LED)',
+                subtitle: 'Parallel Switches: +5V VCC → [Switch A ∥ Switch B] → 330Ω Resistor → LED → GND',
+                expr: 'Y = A + B',
+                singleInput: false,
+                bom: [
+                    '2× SPST Toggle Switches (SW A, SW B in parallel)',
+                    '1× 330Ω Current-Limiting Resistor (Orange-Orange-Brown)',
+                    '1× 5mm Indicator LED (Vf ≈ 2.0V)',
+                    '5V DC Power Supply & Hookup Wires'
+                ],
+                eval: (a, b) => (a | b),
+                explain: (a, b, y) => {
+                    if (a && b) return 'Both parallel branches (Switch A and Switch B) are CLOSED. Current flows through both switches, combines into the 330Ω resistor, and lights the LED (Output = 1).';
+                    if (a) return 'Switch A is CLOSED, creating an active path from +5V through the top branch to the 330Ω resistor and LED. Switch B is bypassed (Output = 1).';
+                    if (b) return 'Switch B is CLOSED, creating an active path from +5V through the bottom branch to the 330Ω resistor and LED. Switch A is bypassed (Output = 1).';
+                    return 'Both parallel switches (A and B) are OPEN. Neither branch conducts current from +5V, so the LED stays OFF (Output = 0).';
+                }
+            },
+            NOT: {
+                num: 3,
+                title: '3. NOT Gate / Inverter (Switch + Resistor + Wires + LED)',
+                subtitle: 'Shunt Switch with Pull-Up: +5V VCC → 1kΩ Pull-Up → Node Y → [LED to GND] ∥ [Switch A to GND]',
+                expr: 'Y = Ā',
+                singleInput: true,
+                bom: [
+                    '1× SPST Toggle Switch (SW A shunting output to GND)',
+                    '1× 1kΩ Pull-Up Resistor (Brown-Black-Red)',
+                    '1× 5mm Indicator LED (Vf ≈ 2.0V)',
+                    '5V DC Supply & Hookup Wires'
+                ],
+                eval: (a) => (a ? 0 : 1),
+                explain: (a, _, y) => {
+                    if (a === 0) return 'Switch A is OPEN (Input = 0). Current flows from +5V through the 1kΩ pull-up resistor directly into the LED to GND, turning the LED ON (Output = 1).';
+                    return 'Switch A is CLOSED (Input = 1), creating a zero-resistance short circuit directly to GND! Current bypasses the LED through Switch A, pulling Node Y to 0V and turning the LED OFF (Output = 0).';
+                }
+            },
+            NAND: {
+                num: 4,
+                title: '4. NAND Gate (Resistor + Switch + Wires + LED)',
+                subtitle: 'Series Shunt Switches: +5V VCC → 1kΩ Pull-Up → Node Y → [LED to GND] ∥ [SW A → SW B → GND]',
+                expr: 'Y = (A · B)′',
+                singleInput: false,
+                bom: [
+                    '2× SPST Switches in Series (shunting output to GND)',
+                    '1× 1kΩ Pull-Up Resistor (Brown-Black-Red)',
+                    '1× 5mm Indicator LED',
+                    '5V DC Supply & Hookup Wires'
+                ],
+                eval: (a, b) => ((a & b) ? 0 : 1),
+                explain: (a, b, y) => {
+                    if (a && b) return 'Both Switch A and Switch B are CLOSED! Together they form a complete short-circuit path from Node Y to GND, starving the LED of voltage (V_out = 0V, LED OFF).';
+                    return `At least one shunt switch is OPEN (A=${a}, B=${b}), so the series path to GND is broken. Current from +5V through the 1kΩ resistor is forced into the LED, keeping it ON (Output = 1).`;
+                }
+            },
+            NOR: {
+                num: 5,
+                title: '5. NOR Gate (Switch + LED + Resistor + Wires)',
+                subtitle: 'Parallel Shunt Switches: +5V VCC → 1kΩ Pull-Up → Node Y → [LED to GND] ∥ [SW A ∥ SW B → GND]',
+                expr: 'Y = (A + B)′',
+                singleInput: false,
+                bom: [
+                    '2× SPST Switches in Parallel (shunting output to GND)',
+                    '1× 1kΩ Pull-Up Resistor (Brown-Black-Red)',
+                    '1× 5mm Indicator LED',
+                    '5V DC Supply & Hookup Wires'
+                ],
+                eval: (a, b) => ((a | b) ? 0 : 1),
+                explain: (a, b, y) => {
+                    if (!a && !b) return 'Both parallel shunt switches (A and B) are OPEN. No short to GND exists, so current flows from +5V through the 1kΩ pull-up resistor into the LED (Output = 1).';
+                    return `Switch ${a && b ? 'A and Switch B are' : (a ? 'A is' : 'B is')} CLOSED, shorting Node Y directly to GND (0V). Current takes the path of least resistance to GND, turning the LED OFF (Output = 0).`;
+                }
+            }
+        },
+        2: {
+            AND: {
+                num: 1,
+                title: '1. AND Gate Using NPN Transistors (Series Emitter-Follower)',
+                subtitle: '+5V → Q1(C) | SW A → 10kΩ → Q1(B) | Q1(E) → Q2(C) | SW B → 10kΩ → Q2(B) | Q2(E) → 330Ω + LED → GND',
+                expr: 'Y = A · B',
+                singleInput: false,
+                bom: [
+                    '2× NPN Transistors (BC547 / 2N2222) wired in series',
+                    '2× 10kΩ Base Resistors (Rb1, Rb2)',
+                    '1× 330Ω Output Current-Limiting Resistor',
+                    '2× Input Switches (SW A, SW B) & 1× Output LED'
+                ],
+                eval: (a, b) => (a & b),
+                explain: (a, b, y) => {
+                    if (y) return 'Both SW A and SW B are CLOSED (+5V), saturating both Q1 and Q2 ON. Collector-to-emitter current flows from +5V through Q1, through Q2, and into the 330Ω resistor + LED to GND (Output = 1).';
+                    if (a && !b) return 'Q1 is biased ON by SW A, but Q2 is in CUTOFF (OFF) because SW B is open. Since Q1 and Q2 are in series, current cannot reach the LED (Output = 0).';
+                    if (!a && b) return 'Q1 is in CUTOFF (OFF) because SW A is open, blocking +5V from reaching Q2 even though SW B is closed. LED remains OFF (Output = 0).';
+                    return 'Both SW A and SW B are OPEN (0V at bases). Both NPN transistors Q1 and Q2 are in CUTOFF (OFF), blocking all current to the LED (Output = 0).';
+                }
+            },
+            OR: {
+                num: 2,
+                title: '2. OR Gate Using NPN Transistors (Parallel Collectors/Emitters)',
+                subtitle: '+5V → Q1(C) & Q2(C) | SW A → 10kΩ → Q1(B) | SW B → 10kΩ → Q2(B) | Tied Emitters → 330Ω + LED → GND',
+                expr: 'Y = A + B',
+                singleInput: false,
+                bom: [
+                    '2× NPN Transistors (BC547 / 2N2222) with tied emitters',
+                    '2× 10kΩ Base Resistors (Rb1, Rb2)',
+                    '1× 330Ω Emitter Load Resistor',
+                    '2× Input Switches (SW A, SW B) & 1× Output LED'
+                ],
+                eval: (a, b) => (a | b),
+                explain: (a, b, y) => {
+                    if (a && b) return 'Both Q1 and Q2 receive +5V base drive through their 10kΩ resistors and conduct in parallel. Combined emitter current drives the 330Ω resistor and LED ON (Output = 1).';
+                    if (a) return 'SW A is CLOSED, turning Transistor Q1 ON while Q2 stays OFF. Current flows from +5V through Q1 (Collector → Emitter) into the LED (Output = 1).';
+                    if (b) return 'SW B is CLOSED, turning Transistor Q2 ON while Q1 stays OFF. Current flows from +5V through Q2 (Collector → Emitter) into the LED (Output = 1).';
+                    return 'Both SW A and SW B are OPEN. Both transistors Q1 and Q2 are in CUTOFF (OFF), so no emitter current flows through the LED (Output = 0).';
+                }
+            },
+            NOT: {
+                num: 3,
+                title: '3. NOT Gate Using NPN Transistor (RTL Inverter)',
+                subtitle: '+5V → 1kΩ Rc → Collector Node Y → LED → GND | SW A → 10kΩ Rb → Base | Emitter → GND',
+                expr: 'Y = Ā',
+                singleInput: true,
+                bom: [
+                    '1× NPN Transistor (BC547 / 2N2222) Common-Emitter',
+                    '1× 1kΩ Collector Pull-Up Resistor (Rc)',
+                    '1× 10kΩ Base Resistor (Rb)',
+                    '1× Input Switch (SW A) & 1× Output LED'
+                ],
+                eval: (a) => (a ? 0 : 1),
+                explain: (a, _, y) => {
+                    if (a === 0) return 'SW A is OPEN (0V at Base), so Transistor Q1 is in CUTOFF (OFF). Current flows from +5V through the 1kΩ collector resistor Rc into the LED to GND, lighting it (Output = 1).';
+                    return 'SW A is CLOSED (+5V), driving base current through Rb into Q1. Q1 saturates ON (V_CE ≈ 0.2V), shunting Collector Node Y directly to GND and turning the LED OFF (Output = 0).';
+                }
+            },
+            NAND: {
+                num: 4,
+                title: '4. NAND Gate Using NPN Transistors (Series Pull-Down)',
+                subtitle: '+5V → 1kΩ Rc → Node Y → LED → GND | Q1 & Q2 in Series from Node Y to GND',
+                expr: 'Y = (A · B)′',
+                singleInput: false,
+                bom: [
+                    '2× NPN Transistors (Q1, Q2) in series pull-down',
+                    '1× 1kΩ Collector Pull-Up Resistor (Rc)',
+                    '2× 10kΩ Base Resistors (Rb1, Rb2)',
+                    '2× Input Switches (SW A, SW B) & 1× Output LED'
+                ],
+                eval: (a, b) => ((a & b) ? 0 : 1),
+                explain: (a, b, y) => {
+                    if (a && b) return 'Both SW A and SW B are CLOSED, saturating BOTH Q1 and Q2 ON. Together they pull Collector Node Y down to ~0.2V (GND), bypassing the LED so it turns OFF (Output = 0).';
+                    return `Because ${!a && !b ? 'both Q1 and Q2 are' : (!a ? 'Q1 is' : 'Q2 is')} in CUTOFF (OFF), the series pull-down path to GND is open. Pull-up current from +5V through Rc drives the LED ON (Output = 1).`;
+                }
+            },
+            NOR: {
+                num: 5,
+                title: '5. NOR Gate Using NPN Transistors (Parallel RTL Pull-Down)',
+                subtitle: '+5V → 1kΩ Rc → Node Y → LED → GND | Q1 ∥ Q2 in Parallel from Node Y to GND',
+                expr: 'Y = (A + B)′',
+                singleInput: false,
+                bom: [
+                    '2× NPN Transistors (Q1, Q2) in parallel pull-down',
+                    '1× 1kΩ Collector Pull-Up Resistor (Rc)',
+                    '2× 10kΩ Base Resistors (Rb1, Rb2)',
+                    '2× Input Switches (SW A, SW B) & 1× Output LED'
+                ],
+                eval: (a, b) => ((a | b) ? 0 : 1),
+                explain: (a, b, y) => {
+                    if (!a && !b) return 'Both SW A and SW B are OPEN, keeping both Q1 and Q2 in CUTOFF (OFF). Current flows unimpeded from +5V through Rc into the LED to GND (Output = 1).';
+                    return `Transistor ${a && b ? 'Q1 and Q2 are' : (a ? 'Q1 is' : 'Q2 is')} saturated ON! Conducting from Collector to Emitter, it shorts Node Y to GND (~0.2V), diverting current away from the LED (Output = 0).`;
+                }
+            }
+        }
+    };
+
+    // =========================================================================
+    // SVG SCHEMATIC & COMPONENT PRIMITIVE HELPERS
+    // =========================================================================
+    function svgWire(d, active = false, color = '#06b6d4', width = 3) {
+        const baseColor = active ? color : '#334155';
+        let html = `<path d="${d}" fill="none" stroke="${baseColor}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+        if (active) {
+            html += `<path d="${d}" fill="none" stroke="#e0f2fe" stroke-width="${Math.max(1.5, width - 1)}" stroke-linecap="round" class="current-flow" opacity="0.85"/>`;
+        }
+        return html;
+    }
+
+    function svgVcc(x, y, label = '+5V VCC') {
+        return `
+            <g transform="translate(${x}, ${y})">
+                <line x1="-18" y1="0" x2="18" y2="0" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/>
+                <circle cx="0" cy="0" r="3.5" fill="#f59e0b"/>
+                <text x="0" y="-9" text-anchor="middle" fill="#fbbf24" font-family="JetBrains Mono" font-size="11" font-weight="700">${label}</text>
+            </g>
+        `;
+    }
+
+    function svgGnd(x, y) {
+        return `
+            <g transform="translate(${x}, ${y})">
+                <line x1="0" y1="-8" x2="0" y2="0" stroke="#64748b" stroke-width="2.5"/>
+                <line x1="-14" y1="0" x2="14" y2="0" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+                <line x1="-9" y1="5" x2="9" y2="5" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>
+                <line x1="-4" y1="10" x2="4" y2="10" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>
+                <text x="0" y="22" text-anchor="middle" fill="#64748b" font-family="JetBrains Mono" font-size="10" font-weight="600">GND (0V)</text>
+            </g>
+        `;
+    }
+
+    // Horizontal Toggle Switch (length = 64px, from x to x+64)
+    function svgSwitchH(x, y, isClosed, label, whichKey) {
+        const strokeCol = isClosed ? '#10b981' : '#94a3b8';
+        const badgeBg = isClosed ? 'rgba(16,185,129,0.2)' : 'rgba(30,41,59,0.9)';
+        const badgeBorder = isClosed ? '#10b981' : '#475569';
+        const badgeText = isClosed ? '#34d399' : '#94a3b8';
+
+        return `
+            <g class="interactive-switch" onclick="toggleSwitch('${whichKey}')" transform="translate(${x}, ${y})">
+                <!-- Hitbox -->
+                <rect x="-6" y="-28" width="76" height="46" rx="8" fill="transparent"/>
+                <!-- Contact terminals -->
+                <circle cx="8" cy="0" r="4" fill="#0f172a" stroke="${strokeCol}" stroke-width="2.2"/>
+                <circle cx="56" cy="0" r="4" fill="#0f172a" stroke="${strokeCol}" stroke-width="2.2"/>
+                <!-- Switch Blade -->
+                ${isClosed
+                    ? `<line x1="8" y1="0" x2="56" y2="0" stroke="#10b981" stroke-width="3.2" stroke-linecap="round"/>`
+                    : `<line x1="8" y1="0" x2="52" y2="-16" stroke="#f43f5e" stroke-width="3" stroke-linecap="round"/>`
+                }
+                <!-- Tactile Label Pill -->
+                <rect x="6" y="-34" width="52" height="16" rx="4" fill="${badgeBg}" stroke="${badgeBorder}" stroke-width="1"/>
+                <text x="32" y="-23" text-anchor="middle" fill="${badgeText}" font-family="JetBrains Mono" font-size="9.5" font-weight="700">${label}: ${isClosed ? '1' : '0'}</text>
+            </g>
+        `;
+    }
+
+    // Vertical Toggle Switch (height = 60px, from y to y+60)
+    function svgSwitchV(x, y, isClosed, label, whichKey) {
+        const strokeCol = isClosed ? '#10b981' : '#94a3b8';
+        const badgeBg = isClosed ? 'rgba(16,185,129,0.2)' : 'rgba(30,41,59,0.9)';
+        const badgeBorder = isClosed ? '#10b981' : '#475569';
+        const badgeText = isClosed ? '#34d399' : '#94a3b8';
+
+        return `
+            <g class="interactive-switch" onclick="toggleSwitch('${whichKey}')" transform="translate(${x}, ${y})">
+                <rect x="-24" y="-4" width="84" height="68" rx="8" fill="transparent"/>
+                <circle cx="0" cy="8" r="4" fill="#0f172a" stroke="${strokeCol}" stroke-width="2.2"/>
+                <circle cx="0" cy="52" r="4" fill="#0f172a" stroke="${strokeCol}" stroke-width="2.2"/>
+                ${isClosed
+                    ? `<line x1="0" y1="8" x2="0" y2="52" stroke="#10b981" stroke-width="3.2" stroke-linecap="round"/>`
+                    : `<line x1="0" y1="8" x2="-15" y2="48" stroke="#f43f5e" stroke-width="3" stroke-linecap="round"/>`
+                }
+                <rect x="12" y="21" width="52" height="18" rx="4" fill="${badgeBg}" stroke="${badgeBorder}" stroke-width="1"/>
+                <text x="38" y="33" text-anchor="middle" fill="${badgeText}" font-family="JetBrains Mono" font-size="9.5" font-weight="700">${label}: ${isClosed ? '1' : '0'}</text>
+            </g>
+        `;
+    }
+
+    // Horizontal Resistor with realistic color bands (width = 64px)
+    function svgResistorH(x, y, ohmsLabel = '330Ω', bands = ['#f97316', '#f97316', '#78350f']) {
+        return `
+            <g transform="translate(${x}, ${y})">
+                <line x1="0" y1="0" x2="12" y2="0" stroke="#94a3b8" stroke-width="2.5"/>
+                <line x1="52" y1="0" x2="64" y2="0" stroke="#94a3b8" stroke-width="2.5"/>
+                <rect x="12" y="-8" width="40" height="16" rx="4" fill="#d6b88d" stroke="#785a32" stroke-width="1.5"/>
+                <rect x="18" y="-7.5" width="3.5" height="15" fill="${bands[0]}"/>
+                <rect x="26" y="-7.5" width="3.5" height="15" fill="${bands[1]}"/>
+                <rect x="34" y="-7.5" width="3.5" height="15" fill="${bands[2]}"/>
+                <rect x="44" y="-7.5" width="2.5" height="15" fill="#eab308"/>
+                <text x="32" y="-14" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono" font-size="10" font-weight="600">${ohmsLabel}</text>
+            </g>
+        `;
+    }
+
+    // Vertical Resistor with color bands (height = 60px)
+    function svgResistorV(x, y, ohmsLabel = '1kΩ', bands = ['#78350f', '#0f172a', '#ef4444']) {
+        return `
+            <g transform="translate(${x}, ${y})">
+                <line x1="0" y1="0" x2="0" y2="10" stroke="#94a3b8" stroke-width="2.5"/>
+                <line x1="0" y1="50" x2="0" y2="60" stroke="#94a3b8" stroke-width="2.5"/>
+                <rect x="-8" y="10" width="16" height="40" rx="4" fill="#d6b88d" stroke="#785a32" stroke-width="1.5"/>
+                <rect x="-7.5" y="16" width="15" height="3.5" fill="${bands[0]}"/>
+                <rect x="-7.5" y="24" width="15" height="3.5" fill="${bands[1]}"/>
+                <rect x="-7.5" y="32" width="15" height="3.5" fill="${bands[2]}"/>
+                <rect x="-7.5" y="42" width="15" height="2.5" fill="#eab308"/>
+                <text x="-14" y="33" text-anchor="end" fill="#cbd5e1" font-family="JetBrains Mono" font-size="10" font-weight="600">${ohmsLabel}</text>
+            </g>
+        `;
+    }
+
+    // Vertical Glowing LED (height = 56px, anode at top y=0, cathode at bottom y=56)
+    function svgLedV(x, y, isOn, label = 'LED (Y)') {
+        const glow = isOn ? 'filter="url(#ledGlow)"' : '';
+        const domeFill = isOn ? '#10b981' : '#1e293b';
+        const domeStroke = isOn ? '#6ee7b7' : '#64748b';
+        return `
+            <g transform="translate(${x}, ${y})">
+                <line x1="0" y1="0" x2="0" y2="14" stroke="${isOn ? '#10b981' : '#64748b'}" stroke-width="2.5"/>
+                <line x1="0" y1="42" x2="0" y2="56" stroke="#64748b" stroke-width="2.5"/>
+                <!-- Glow Halo -->
+                ${isOn ? `<circle cx="0" cy="28" r="22" fill="rgba(16, 185, 129, 0.25)"/>` : ''}
+                <!-- Diode Triangle -->
+                <polygon points="-12,15 12,15 0,37" fill="${domeFill}" stroke="${domeStroke}" stroke-width="2" ${glow}/>
+                <!-- Cathode Bar -->
+                <line x1="-12" y1="38" x2="12" y2="38" stroke="${domeStroke}" stroke-width="2.5" stroke-linecap="round"/>
+                <!-- Light Rays when ON -->
+                ${isOn ? `
+                    <path d="M15,18 L24,11 M20,11 L24,11 L24,15" stroke="#34d399" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+                    <path d="M17,27 L26,20 M22,20 L26,20 L26,24" stroke="#34d399" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+                ` : ''}
+                <text x="20" y="34" text-anchor="start" fill="${isOn ? '#34d399' : '#94a3b8'}" font-family="JetBrains Mono" font-size="10.5" font-weight="700">${label}</text>
+            </g>
+        `;
+    }
+
+    // NPN Transistor Symbol (BC547)
+    // Center at (x, y): Base pin at (x - 32, y), Collector pin at (x + 14, y - 32), Emitter pin at (x + 14, y + 32)
+    function svgNpnTransistor(x, y, isOn, name = 'Q1') {
+        const ringColor = isOn ? '#10b981' : '#64748b';
+        const fillBg = isOn ? 'rgba(16, 185, 129, 0.14)' : '#0f172a';
+        const badgeColor = isOn ? '#10b981' : '#475569';
+
+        return `
+            <g transform="translate(${x}, ${y})">
+                <!-- Transistor Package Circle -->
+                <circle cx="2" cy="0" r="24" fill="${fillBg}" stroke="${ringColor}" stroke-width="2.2"/>
+                <!-- Base lead & vertical bar -->
+                <line x1="-32" y1="0" x2="-8" y2="0" stroke="${isOn ? '#38bdf8' : '#64748b'}" stroke-width="2.5"/>
+                <line x1="-8" y1="-13" x2="-8" y2="13" stroke="#e2e8f0" stroke-width="3" stroke-linecap="round"/>
+                <!-- Collector lead -->
+                <line x1="-8" y1="-6" x2="14" y2="-20" stroke="${isOn ? '#10b981' : '#94a3b8'}" stroke-width="2.3"/>
+                <line x1="14" y1="-20" x2="14" y2="-32" stroke="${isOn ? '#10b981' : '#94a3b8'}" stroke-width="2.5"/>
+                <!-- Emitter lead with outward NPN arrow -->
+                <line x1="-8" y1="6" x2="14" y2="20" stroke="${isOn ? '#10b981' : '#94a3b8'}" stroke-width="2.3"/>
+                <line x1="14" y1="20" x2="14" y2="32" stroke="${isOn ? '#10b981' : '#94a3b8'}" stroke-width="2.5"/>
+                <polygon points="12,19 4,18 8,12" fill="${isOn ? '#10b981' : '#cbd5e1'}"/>
+
+                <!-- Pin Labels C, B, E -->
+                <text x="21" y="-16" fill="#94a3b8" font-family="JetBrains Mono" font-size="9" font-weight="700">C</text>
+                <text x="-22" y="-6" fill="#94a3b8" font-family="JetBrains Mono" font-size="9" font-weight="700">B</text>
+                <text x="21" y="22" fill="#94a3b8" font-family="JetBrains Mono" font-size="9" font-weight="700">E</text>
+
+                <!-- Transistor Name & ON/OFF State Pill -->
+                <text x="32" y="-2" fill="#e2e8f0" font-family="JetBrains Mono" font-size="10.5" font-weight="700">${name}</text>
+                <rect x="31" y="3" width="32" height="14" rx="3" fill="${badgeColor}"/>
+                <text x="47" y="13" text-anchor="middle" fill="#ffffff" font-family="JetBrains Mono" font-size="8.5" font-weight="700">${isOn ? 'ON' : 'OFF'}</text>
+            </g>
+        `;
+    }
+
+    function svgNodeDot(x, y, active = false) {
+        return `<circle cx="${x}" cy="${y}" r="4.5" fill="${active ? '#06b6d4' : '#475569'}" stroke="#0f172a" stroke-width="1.2"/>`;
+    }
+
+    // =========================================================================
+    // RENDER SCHEMATICS FOR SECTION 1 & SECTION 2
+    // =========================================================================
+    function buildSvgDiagram() {
+        const { section, gate, swA, swB } = appState;
+        const out = CIRCUIT_DATA[section][gate].eval(swA, swB);
+
+        let content = `
+            <defs>
+                <filter id="ledGlow" x="-50%" y="-50%" width="200%" height="200%">
+                    <feGaussianBlur stdDeviation="3.5" result="blur"/>
+                    <feMerge>
+                        <feMergeNode in="blur"/>
+                        <feMergeNode in="SourceGraphic"/>
+                    </feMerge>
+                </filter>
+            </defs>
+        `;
+
+        // ---------------------------------------------------------------------
+        // SECTION 1: SWITCH + RESISTOR + WIRES + LED
+        // ---------------------------------------------------------------------
+        if (section === 1) {
+            if (gate === 'AND') {
+                // +5V (90,145) -> SW A (130,145..194) -> SW B (240,145..304) -> 330R (350,145..414) -> Corner (480,145) -> LED (480,175..231) -> GND (480,265)
+                const path1 = 'M 90,145 L 130,145';
+                const path2 = 'M 194,145 L 240,145';
+                const path3 = 'M 304,145 L 350,145';
+                const path4 = 'M 414,145 L 480,145 L 480,175';
+                const path5 = 'M 480,231 L 480,265';
+
+                content += svgWire(path1, true, '#f59e0b');
+                content += svgWire(path2, swA === 1);
+                content += svgWire(path3, swA === 1 && swB === 1);
+                content += svgWire(path4, out === 1);
+                content += svgWire(path5, out === 1);
+
+                content += svgVcc(90, 145);
+                content += svgSwitchH(130, 145, swA === 1, 'SW A', 'swA');
+                content += svgSwitchH(240, 145, swB === 1, 'SW B', 'swB');
+                content += svgResistorH(350, 145, '330Ω');
+                content += svgLedV(480, 175, out === 1, 'OUT LED');
+                content += svgGnd(480, 265);
+            }
+            else if (gate === 'OR') {
+                // +5V (90,145) -> Split (140,145) -> Top SW A (180,95..244) & Bottom SW B (180,195..244) -> Join (290,145) -> 330R (330,145..394) -> LED (465,175..231) -> GND (465,265)
+                content += svgWire('M 90,145 L 140,145', true, '#f59e0b');
+                content += svgWire('M 140,145 L 140,95 L 180,95', true, '#f59e0b');
+                content += svgWire('M 140,145 L 140,195 L 180,195', true, '#f59e0b');
+
+                content += svgWire('M 244,95 L 290,95 L 290,145', swA === 1);
+                content += svgWire('M 244,195 L 290,195 L 290,145', swB === 1);
+
+                content += svgWire('M 290,145 L 330,145', out === 1);
+                content += svgWire('M 394,145 L 465,145 L 465,175', out === 1);
+                content += svgWire('M 465,231 L 465,265', out === 1);
+
+                content += svgNodeDot(140, 145, true);
+                content += svgNodeDot(290, 145, out === 1);
+
+                content += svgVcc(90, 145);
+                content += svgSwitchH(180, 95, swA === 1, 'SW A', 'swA');
+                content += svgSwitchH(180, 195, swB === 1, 'SW B', 'swB');
+                content += svgResistorH(330, 145, '330Ω');
+                content += svgLedV(465, 175, out === 1, 'OUT LED');
+                content += svgGnd(465, 265);
+            }
+            else if (gate === 'NOT') {
+                // +5V (280,35) -> Pull-up 1k (280,50..110) -> Node Y (280,135)
+                // Left branch: Node Y -> SW A (210,165..225) -> GND (210,265)
+                // Right branch: Node Y -> LED (370,165..221) -> GND (370,265)
+                const shuntActive = swA === 1;
+                const ledActive = out === 1;
+
+                content += svgWire('M 280,35 L 280,50', true, '#f59e0b');
+                content += svgWire('M 280,110 L 280,135', true, '#06b6d4');
+                // Shunt branch
+                content += svgWire('M 280,135 L 210,135 L 210,165', shuntActive, '#f43f5e');
+                content += svgWire('M 210,225 L 210,265', shuntActive, '#f43f5e');
+                // LED branch
+                content += svgWire('M 280,135 L 370,135 L 370,165', ledActive, '#10b981');
+                content += svgWire('M 370,221 L 370,265', ledActive, '#10b981');
+
+                content += svgNodeDot(280, 135, true);
+                content += `<text x="280" y="127" text-anchor="middle" fill="#38bdf8" font-family="JetBrains Mono" font-size="10" font-weight="700">NODE Y</text>`;
+
+                content += svgVcc(280, 35);
+                content += svgResistorV(280, 50, '1kΩ Pull-Up');
+                content += svgSwitchV(210, 165, swA === 1, 'SW A', 'swA');
+                content += svgLedV(370, 165, ledActive, 'OUT LED');
+                content += svgGnd(210, 265);
+                content += svgGnd(370, 265);
+            }
+            else if (gate === 'NAND') {
+                // +5V (280,30) -> 1k Pull-Up (280,45..105) -> Node Y (280,125)
+                // Left shunt: Node Y -> SW A (200,140..200) -> SW B (200,208..268) -> GND (200,285)
+                // Right LED: Node Y -> LED (390,165..221) -> GND (390,285)
+                const bothClosed = (swA === 1 && swB === 1);
+                const ledActive = out === 1;
+
+                content += svgWire('M 280,30 L 280,45', true, '#f59e0b');
+                content += svgWire('M 280,105 L 280,125', true, '#06b6d4');
+
+                // Series shunt path
+                content += svgWire('M 280,125 L 200,125 L 200,140', swA === 1, bothClosed ? '#f43f5e' : '#38bdf8');
+                content += svgWire('M 200,200 L 200,208', swA === 1, bothClosed ? '#f43f5e' : '#38bdf8');
+                content += svgWire('M 200,268 L 200,285', bothClosed, '#f43f5e');
+
+                // LED path
+                content += svgWire('M 280,125 L 390,125 L 390,165', ledActive, '#10b981');
+                content += svgWire('M 390,221 L 390,285', ledActive, '#10b981');
+
+                content += svgNodeDot(280, 125, true);
+                content += `<text x="280" y="117" text-anchor="middle" fill="#38bdf8" font-family="JetBrains Mono" font-size="10" font-weight="700">NODE Y</text>`;
+
+                content += svgVcc(280, 30);
+                content += svgResistorV(280, 45, '1kΩ Pull-Up');
+                content += svgSwitchV(200, 140, swA === 1, 'SW A', 'swA');
+                content += svgSwitchV(200, 208, swB === 1, 'SW B', 'swB');
+                content += svgLedV(390, 165, ledActive, 'OUT LED');
+                content += svgGnd(200, 285);
+                content += svgGnd(390, 285);
+            }
+            else if (gate === 'NOR') {
+                // +5V (290,30) -> 1k Pull-Up (290,45..105) -> Node Y (290,130)
+                // Left parallel shunt: SW A at x=160, SW B at x=255 -> both to GND at y=265
+                // Right LED: at x=415 -> GND at y=265
+                const ledActive = out === 1;
+
+                content += svgWire('M 290,30 L 290,45', true, '#f59e0b');
+                content += svgWire('M 290,105 L 290,130', true, '#06b6d4');
+
+                // Shunt bus top & bottom
+                content += svgWire('M 290,130 L 160,130 L 160,160', swA === 1, '#f43f5e');
+                content += svgWire('M 255,130 L 255,160', swB === 1, '#f43f5e');
+                content += svgWire('M 160,220 L 160,245 L 255,245', swA === 1, '#f43f5e');
+                content += svgWire('M 255,220 L 255,245', swB === 1, '#f43f5e');
+                content += svgWire('M 210,245 L 210,265', (swA === 1 || swB === 1), '#f43f5e');
+
+                // LED branch
+                content += svgWire('M 290,130 L 415,130 L 415,160', ledActive, '#10b981');
+                content += svgWire('M 415,216 L 415,265', ledActive, '#10b981');
+
+                content += svgNodeDot(290, 130, true);
+                content += svgNodeDot(255, 130, swB === 1);
+                content += `<text x="290" y="121" text-anchor="middle" fill="#38bdf8" font-family="JetBrains Mono" font-size="10" font-weight="700">NODE Y</text>`;
+
+                content += svgVcc(290, 30);
+                content += svgResistorV(290, 45, '1kΩ Pull-Up');
+                content += svgSwitchV(160, 160, swA === 1, 'SW A', 'swA');
+                content += svgSwitchV(255, 160, swB === 1, 'SW B', 'swB');
+                content += svgLedV(415, 160, ledActive, 'OUT LED');
+                content += svgGnd(210, 265);
+                content += svgGnd(415, 265);
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // SECTION 2: NPN TRANSISTOR + SWITCH + RESISTOR + WIRES + LED (RTL)
+        // ---------------------------------------------------------------------
+        else {
+            if (gate === 'AND') {
+                // Q1 at (360, 95), Q2 at (360, 195)
+                // +5V (374, 30) -> Q1 Collector (374, 63)
+                // Q1 Emitter (374, 127) -> Q2 Collector (374, 163)
+                // Q2 Emitter (374, 227) -> 330R (420, 240..484) -> LED (510, 250..306) -> GND
+                const q1On = swA === 1;
+                const q2On = swB === 1;
+                const bothOn = q1On && q2On;
+
+                // Base Drive A
+                content += svgWire('M 85,95 L 125,95', true, '#f59e0b');
+                content += svgWire('M 189,95 L 235,95', q1On, '#38bdf8');
+                content += svgWire('M 299,95 L 328,95', q1On, '#38bdf8');
+
+                // Base Drive B
+                content += svgWire('M 85,195 L 125,195', true, '#f59e0b');
+                content += svgWire('M 189,195 L 235,195', q2On, '#38bdf8');
+                content += svgWire('M 299,195 L 328,195', q2On, '#38bdf8');
+
+                // Collector-Emitter Main Path
+                content += svgWire('M 374,30 L 374,63', true, '#f59e0b');
+                content += svgWire('M 374,127 L 374,163', q1On, '#10b981');
+                content += svgWire('M 374,227 L 374,245 L 420,245', bothOn, '#10b981');
+                content += svgWire('M 484,245 L 520,245 L 520,255', bothOn, '#10b981');
+                content += svgWire('M 520,311 L 520,330', bothOn, '#10b981');
+
+                content += svgVcc(85, 95, '+5V');
+                content += svgVcc(85, 195, '+5V');
+                content += svgVcc(374, 30, '+5V VCC');
+
+                content += svgSwitchH(125, 95, q1On, 'SW A', 'swA');
+                content += svgResistorH(235, 95, '10kΩ', ['#78350f', '#0f172a', '#f97316']);
+                content += svgNpnTransistor(360, 95, q1On, 'Q1');
+
+                content += svgSwitchH(125, 195, q2On, 'SW B', 'swB');
+                content += svgResistorH(235, 195, '10kΩ', ['#78350f', '#0f172a', '#f97316']);
+                content += svgNpnTransistor(360, 195, q2On, 'Q2');
+
+                content += svgResistorH(420, 245, '330Ω');
+                content += svgLedV(520, 255, bothOn, 'OUT LED');
+                content += svgGnd(520, 330);
+            }
+            else if (gate === 'OR') {
+                // Parallel transistors Q1 (350, 90) and Q2 (350, 195)
+                // Both Collectors tied to +5V, both Emitters tied together to 330R + LED -> GND
+                const q1On = swA === 1;
+                const q2On = swB === 1;
+                const anyOn = q1On || q2On;
+
+                // Collector supply bus
+                content += svgWire('M 364,28 L 364,58', true, '#f59e0b');
+                content += svgWire('M 364,44 L 425,44 L 425,150 L 364,150 L 364,163', true, '#f59e0b');
+                content += svgNodeDot(364, 44, true);
+
+                // Base A
+                content += svgWire('M 80,90 L 120,90', true, '#f59e0b');
+                content += svgWire('M 184,90 L 230,90', q1On, '#38bdf8');
+                content += svgWire('M 294,90 L 318,90', q1On, '#38bdf8');
+
+                // Base B
+                content += svgWire('M 80,195 L 120,195', true, '#f59e0b');
+                content += svgWire('M 184,195 L 230,195', q2On, '#38bdf8');
+                content += svgWire('M 294,195 L 318,195', q2On, '#38bdf8');
+
+                // Tied Emitters -> Load
+                content += svgWire('M 364,122 L 364,136 L 445,136 L 445,245', q1On, '#10b981');
+                content += svgWire('M 364,227 L 364,245 L 445,245', q2On, '#10b981');
+                content += svgWire('M 445,245 L 475,245', anyOn, '#10b981');
+                content += svgWire('M 539,245 L 555,245 L 555,255', anyOn, '#10b981');
+                content += svgWire('M 555,311 L 555,330', anyOn, '#10b981');
+                content += svgNodeDot(445, 245, anyOn);
+
+                content += svgVcc(80, 90, '+5V');
+                content += svgVcc(80, 195, '+5V');
+                content += svgVcc(364, 28, '+5V VCC');
+
+                content += svgSwitchH(120, 90, q1On, 'SW A', 'swA');
+                content += svgResistorH(230, 90, '10kΩ', ['#78350f', '#0f172a', '#f97316']);
+                content += svgNpnTransistor(350, 90, q1On, 'Q1');
+
+                content += svgSwitchH(120, 195, q2On, 'SW B', 'swB');
+                content += svgResistorH(230, 195, '10kΩ', ['#78350f', '#0f172a', '#f97316']);
+                content += svgNpnTransistor(350, 195, q2On, 'Q2');
+
+                content += svgResistorH(475, 245, '330Ω');
+                content += svgLedV(555, 255, anyOn, 'OUT LED');
+                content += svgGnd(555, 330);
+            }
+            else if (gate === 'NOT') {
+                // Single Transistor Q1 at (360, 185)
+                // +5V (374, 30) -> 1k Rc (374, 48..108) -> Collector Node Y (374, 130)
+                // Right branch from Node Y -> LED (485, 165..221) -> GND (485, 265)
+                // Q1 Emitter (374, 217) -> GND (374, 265)
+                const q1On = swA === 1;
+                const ledOn = out === 1;
+
+                // Base Drive
+                content += svgWire('M 85,185 L 125,185', true, '#f59e0b');
+                content += svgWire('M 189,185 L 235,185', q1On, '#38bdf8');
+                content += svgWire('M 299,185 L 328,185', q1On, '#38bdf8');
+
+                // Collector Pull-up & Output
+                content += svgWire('M 374,30 L 374,48', true, '#f59e0b');
+                content += svgWire('M 374,108 L 374,130', true, '#06b6d4');
+                content += svgWire('M 374,130 L 374,153', q1On, '#f43f5e');
+                content += svgWire('M 374,217 L 374,265', q1On, '#f43f5e');
+
+                // LED Branch
+                content += svgWire('M 374,130 L 485,130 L 485,165', ledOn, '#10b981');
+                content += svgWire('M 485,221 L 485,265', ledOn, '#10b981');
+
+                content += svgNodeDot(374, 130, true);
+                content += `<text x="415" y="122" text-anchor="middle" fill="#38bdf8" font-family="JetBrains Mono" font-size="10" font-weight="700">NODE Y</text>`;
+
+                content += svgVcc(85, 185, '+5V');
+                content += svgVcc(374, 30, '+5V VCC');
+                content += svgResistorV(374, 48, '1kΩ Rc');
+
+                content += svgSwitchH(125, 185, q1On, 'SW A', 'swA');
+                content += svgResistorH(235, 185, '10kΩ Rb', ['#78350f', '#0f172a', '#f97316']);
+                content += svgNpnTransistor(360, 185, q1On, 'Q1');
+
+                content += svgLedV(485, 165, ledOn, 'OUT LED');
+                content += svgGnd(374, 265);
+                content += svgGnd(485, 265);
+            }
+            else if (gate === 'NAND') {
+                // +5V (374, 25) -> 1k Rc (374, 40..100) -> Node Y (374, 118)
+                // Q1 at (360, 168), Q2 at (360, 255) in series to GND (374, 315)
+                // LED branch from Node Y (374, 118) -> LED (505, 175..231) -> GND (505, 315)
+                const q1On = swA === 1;
+                const q2On = swB === 1;
+                const bothOn = q1On && q2On;
+                const ledOn = out === 1;
+
+                // Base A & Base B
+                content += svgWire('M 85,168 L 125,168', true, '#f59e0b');
+                content += svgWire('M 189,168 L 235,168', q1On, '#38bdf8');
+                content += svgWire('M 299,168 L 328,168', q1On, '#38bdf8');
+
+                content += svgWire('M 85,255 L 125,255', true, '#f59e0b');
+                content += svgWire('M 189,255 L 235,255', q2On, '#38bdf8');
+                content += svgWire('M 299,255 L 328,255', q2On, '#38bdf8');
+
+                // Pull-up & Series Transistor Stack
+                content += svgWire('M 374,25 L 374,40', true, '#f59e0b');
+                content += svgWire('M 374,100 L 374,118', true, '#06b6d4');
+                content += svgWire('M 374,118 L 374,136', bothOn, '#f43f5e');
+                content += svgWire('M 374,200 L 374,223', bothOn, '#f43f5e');
+                content += svgWire('M 374,287 L 374,315', bothOn, '#f43f5e');
+
+                // LED Output Branch
+                content += svgWire('M 374,118 L 505,118 L 505,175', ledOn, '#10b981');
+                content += svgWire('M 505,231 L 505,315', ledOn, '#10b981');
+
+                content += svgNodeDot(374, 118, true);
+                content += `<text x="425" y="110" text-anchor="middle" fill="#38bdf8" font-family="JetBrains Mono" font-size="10" font-weight="700">NODE Y</text>`;
+
+                content += svgVcc(85, 168, '+5V');
+                content += svgVcc(85, 255, '+5V');
+                content += svgVcc(374, 25, '+5V VCC');
+                content += svgResistorV(374, 40, '1kΩ Rc');
+
+                content += svgSwitchH(125, 168, q1On, 'SW A', 'swA');
+                content += svgResistorH(235, 168, '10kΩ', ['#78350f', '#0f172a', '#f97316']);
+                content += svgNpnTransistor(360, 168, q1On, 'Q1');
+
+                content += svgSwitchH(125, 255, q2On, 'SW B', 'swB');
+                content += svgResistorH(235, 255, '10kΩ', ['#78350f', '#0f172a', '#f97316']);
+                content += svgNpnTransistor(360, 255, q2On, 'Q2');
+
+                content += svgLedV(505, 175, ledOn, 'OUT LED');
+                content += svgGnd(374, 315);
+                content += svgGnd(505, 315);
+            }
+            else if (gate === 'NOR') {
+                // +5V (350, 25) -> 1k Rc (350, 40..95) -> Node Y Bus (y=115)
+                // Q1 at (310, 195), Q2 at (435, 195) in parallel pull-down to GND bus (y=255)
+                // LED at (555, 170..226) -> GND (555, 285)
+                const q1On = swA === 1;
+                const q2On = swB === 1;
+                const anyOn = q1On || q2On;
+                const ledOn = out === 1;
+
+                // Pull-up
+                content += svgWire('M 350,25 L 350,40', true, '#f59e0b');
+                content += svgWire('M 350,95 L 350,115', true, '#06b6d4');
+
+                // Collector Bus & Parallel Transistors
+                content += svgWire('M 350,115 L 324,115 L 324,163', q1On, '#f43f5e');
+                content += svgWire('M 350,115 L 449,115 L 449,163', q2On, '#f43f5e');
+
+                // Emitters to GND Bus
+                content += svgWire('M 324,227 L 324,255 L 385,255', q1On, '#f43f5e');
+                content += svgWire('M 449,227 L 449,255 L 385,255', q2On, '#f43f5e');
+                content += svgWire('M 385,255 L 385,285', anyOn, '#f43f5e');
+
+                // Base A (left)
+                content += svgWire('M 65,195 L 105,195', true, '#f59e0b');
+                content += svgWire('M 169,195 L 205,195', q1On, '#38bdf8');
+                content += svgWire('M 269,195 L 278,195', q1On, '#38bdf8');
+
+                // Base B (top-right drop down to Q2 base)
+                content += svgWire('M 445,55 L 485,55', true, '#f59e0b');
+                content += svgWire('M 549,55 L 570,55 L 570,82 L 395,82 L 395,135', q2On, '#38bdf8');
+                content += svgWire('M 395,195 L 403,195', q2On, '#38bdf8');
+
+                // LED Branch
+                content += svgWire('M 449,115 L 555,115 L 555,170', ledOn, '#10b981');
+                content += svgWire('M 555,226 L 555,285', ledOn, '#10b981');
+
+                content += svgNodeDot(350, 115, true);
+                content += svgNodeDot(449, 115, true);
+                content += `<text x="350" y="106" text-anchor="middle" fill="#38bdf8" font-family="JetBrains Mono" font-size="10" font-weight="700">NODE Y</text>`;
+
+                content += svgVcc(350, 25, '+5V VCC');
+                content += svgResistorV(350, 40, '1kΩ Rc');
+
+                content += svgVcc(65, 195, '+5V');
+                content += svgSwitchH(105, 195, q1On, 'SW A', 'swA');
+                content += svgResistorH(205, 195, '10kΩ', ['#78350f', '#0f172a', '#f97316']);
+                content += svgNpnTransistor(310, 195, q1On, 'Q1');
+
+                content += svgVcc(445, 55, '+5V');
+                content += svgSwitchH(485, 55, q2On, 'SW B', 'swB');
+                content += svgResistorV(395, 135, '10kΩ', ['#78350f', '#0f172a', '#f97316']);
+                content += svgNpnTransistor(435, 195, q2On, 'Q2');
+
+                content += svgLedV(555, 170, ledOn, 'OUT LED');
+                content += svgGnd(385, 285);
+                content += svgGnd(555, 285);
+            }
+        }
+
+        return `<svg viewBox="0 0 640 365" class="w-full h-auto max-h-[370px] select-none">${content}</svg>`;
+    }
+
+    // =========================================================================
+    // QUINE-McCLUSKEY / KARNAUGH MAP PRIME IMPLICANT SOLVER (3 & 4 VARIABLES)
+    // =========================================================================
+    function solveKMap(cells, numVars, targetVal = 1) {
+        // targetVal = 1 for SOP (grouping 1s with Xs), targetVal = 0 for POS (grouping 0s with Xs)
+        const total = 1 << numVars;
+        const requiredTerms = [];
+        const allAllowed = [];
+
+        for (let i = 0; i < total; i++) {
+            if (cells[i] === targetVal) {
+                requiredTerms.push(i);
+                allAllowed.push(i);
+            } else if (cells[i] === 'X') {
+                allAllowed.push(i);
+            }
+        }
+
+        // Edge case: Constant 0 or Constant 1
+        if (requiredTerms.length === 0) {
+            return { isConstant: true, constVal: targetVal === 1 ? 0 : 1, implicants: [] };
+        }
+        if (allAllowed.length === total) {
+            return { isConstant: true, constVal: targetVal === 1 ? 1 : 0, implicants: [] };
+        }
+
+        // Quine-McCluskey Iterative Combining
+        // Implicant object: { mask: bitmask of don't-care bits, val: fixed bits, minterms: Set }
+        let current = allAllowed.map(m => ({
+            mask: 0,
+            val: m,
+            minterms: new Set([m]),
+            used: false
+        }));
+
+        const primeImplicants = [];
+
+        while (current.length > 0) {
+            const nextMap = new Map();
+            for (let i = 0; i < current.length; i++) {
+                for (let j = i + 1; j < current.length; j++) {
+                    const a = current[i];
+                    const b = current[j];
+                    if (a.mask === b.mask) {
+                        const diff = a.val ^ b.val;
+                        // Check if diff is a single power of 2 (1 bit difference)
+                        if (diff !== 0 && (diff & (diff - 1)) === 0) {
+                            a.used = true;
+                            b.used = true;
+                            const newMask = a.mask | diff;
+                            const newVal = a.val & ~diff;
+                            const key = `${newMask}:${newVal}`;
+                            if (!nextMap.has(key)) {
+                                nextMap.set(key, {
+                                    mask: newMask,
+                                    val: newVal,
+                                    minterms: new Set([...a.minterms, ...b.minterms]),
+                                    used: false
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+            for (const item of current) {
+                if (!item.used) {
+                    // Only keep if it covers at least one required term
+                    if ([...item.minterms].some(m => requiredTerms.includes(m))) {
+                        primeImplicants.push(item);
+                    }
+                }
+            }
+            current = Array.from(nextMap.values());
+        }
+
+        // Prime Implicant Chart Covering (Essential + Greedy Largest Group Selection)
+        const uncovered = new Set(requiredTerms);
+        const selected = [];
+
+        // 1. Find Essential Prime Implicants
+        for (const m of requiredTerms) {
+            const covering = primeImplicants.filter(pi => pi.minterms.has(m));
+            if (covering.length === 1 && !selected.includes(covering[0])) {
+                selected.push(covering[0]);
+                for (const coveredM of covering[0].minterms) uncovered.delete(coveredM);
+            }
+        }
+
+        // 2. Greedy cover for remaining minterms (prefer largest groups = highest popcount of mask)
+        while (uncovered.size > 0) {
+            let bestPi = null;
+            let bestScore = -1;
+            for (const pi of primeImplicants) {
+                if (selected.includes(pi)) continue;
+                let coverCount = 0;
+                for (const m of pi.minterms) {
+                    if (uncovered.has(m)) coverCount++;
+                }
+                const groupSize = pi.minterms.size;
+                const score = coverCount * 100 + groupSize;
+                if (coverCount > 0 && score > bestScore) {
+                    bestScore = score;
+                    bestPi = pi;
+                }
+            }
+            if (!bestPi) break;
+            selected.push(bestPi);
+            for (const m of bestPi.minterms) uncovered.delete(m);
+        }
+
+        // Convert each selected implicant into human-readable literals
+        const varNames = numVars === 3 ? ['A', 'B', 'C'] : ['A', 'B', 'C', 'D'];
+        const formatted = selected.map((pi, idx) => {
+            const literals = [];
+            for (let b = numVars - 1; b >= 0; b--) {
+                const bitPos = 1 << b;
+                if ((pi.mask & bitPos) === 0) {
+                    const isOne = (pi.val & bitPos) !== 0;
+                    const vName = varNames[numVars - 1 - b];
+                    if (targetVal === 1) {
+                        // SOP: 1 -> A, 0 -> A'
+                        literals.push({ varName: vName, inverted: !isOne, label: isOne ? vName : `${vName}'` });
+                    } else {
+                        // POS (Maxterm): 0 -> A, 1 -> A'
+                        literals.push({ varName: vName, inverted: isOne, label: isOne ? `${vName}'` : vName });
+                    }
+                }
+            }
+            const termStr = targetVal === 1
+                ? literals.map(l => l.label).join('·')
+                : `(${literals.map(l => l.label).join(' + ')})`;
+            return {
+                ...pi,
+                literals,
+                termStr,
+                color: GROUP_COLORS[idx % GROUP_COLORS.length]
+            };
+        });
+
+        return { isConstant: false, implicants: formatted };
+    }
+
+    // =========================================================================
+    // K-MAP SVG RENDERER (WITH COLORED GROUPING LOOPS & WRAP-AROUND INDICATORS)
+    // =========================================================================
+    function renderKmapSvg(numVars, solution) {
+        const gray2 = [0, 1, 3, 2]; // 00, 01, 11, 10
+        const gray2Labels = ['00', '01', '11', '10'];
+        const cells = numVars === 3 ? appState.kmap3 : appState.kmap4;
+        const activeMinterm = numVars === 3
+            ? (appState.in3[0] << 2) | (appState.in3[1] << 1) | appState.in3[2]
+            : (appState.in4[0] << 3) | (appState.in4[1] << 2) | (appState.in4[2] << 1) | appState.in4[3];
+
+        const cellW = 62;
+        const cellH = 54;
+        const startX = 76;
+        const startY = 58;
+        const rows = numVars === 3 ? 2 : 4;
+        const cols = 4;
+
+        const svgW = startX + cols * cellW + 24;
+        const svgH = startY + rows * cellH + 22;
+
+        let svg = '';
+
+        // Diagonal Axis Header (A \ BC or AB \ CD)
+        svg += `<line x1="16" y1="16" x2="${startX - 4}" y2="${startY - 4}" stroke="#475569" stroke-width="1.5"/>`;
+        if (numVars === 3) {
+            svg += `<text x="22" y="48" fill="#38bdf8" font-family="JetBrains Mono" font-size="12" font-weight="700">A</text>`;
+            svg += `<text x="46" y="26" fill="#fbbf24" font-family="JetBrains Mono" font-size="12" font-weight="700">BC</text>`;
+        } else {
+            svg += `<text x="18" y="48" fill="#38bdf8" font-family="JetBrains Mono" font-size="12" font-weight="700">AB</text>`;
+            svg += `<text x="44" y="26" fill="#fbbf24" font-family="JetBrains Mono" font-size="12" font-weight="700">CD</text>`;
+        }
+
+        // Column Gray Code Headers
+        for (let c = 0; c < cols; c++) {
+            const cx = startX + c * cellW + cellW / 2;
+            svg += `<text x="${cx}" y="${startY - 12}" text-anchor="middle" fill="#fbbf24" font-family="JetBrains Mono" font-size="12" font-weight="700">${gray2Labels[c]}</text>`;
+        }
+
+        // Row Gray Code Headers
+        for (let r = 0; r < rows; r++) {
+            const cy = startY + r * cellH + cellH / 2 + 4;
+            const rLabel = numVars === 3 ? `${r}` : gray2Labels[r];
+            svg += `<text x="${startX - 14}" y="${cy}" text-anchor="end" fill="#38bdf8" font-family="JetBrains Mono" font-size="12" font-weight="700">${rLabel}</text>`;
+        }
+
+        // Base Cells
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                const mIdx = numVars === 3
+                    ? (r << 2) | gray2[c]
+                    : (gray2[r] << 2) | gray2[c];
+                const val = cells[mIdx];
+                const x = startX + c * cellW;
+                const y = startY + r * cellH;
+                const isActive = mIdx === activeMinterm;
+
+                const bgFill = isActive
+                    ? 'rgba(6, 182, 212, 0.22)'
+                    : (val === 1 ? 'rgba(16, 185, 129, 0.10)' : (val === 'X' ? 'rgba(245, 158, 11, 0.08)' : '#0f172a'));
+                const borderCol = isActive ? '#22d3ee' : '#1e293b';
+                const borderW = isActive ? 2.5 : 1.2;
+                const textCol = val === 1 ? '#34d399' : (val === 'X' ? '#fbbf24' : '#64748b');
+
+                svg += `
+                    <g class="cursor-pointer" onclick="toggleKmapCell(${mIdx})">
+                        <rect x="${x}" y="${y}" width="${cellW}" height="${cellH}" fill="${bgFill}" stroke="${borderCol}" stroke-width="${borderW}"/>
+                        <text x="${x + cellW / 2}" y="${y + cellH / 2 + 5}" text-anchor="middle" fill="${textCol}" font-family="JetBrains Mono" font-size="17" font-weight="700">${val}</text>
+                        <text x="${x + cellW - 5}" y="${y + cellH - 5}" text-anchor="end" fill="#475569" font-family="JetBrains Mono" font-size="8.5">m${mIdx}</text>
+                    </g>
+                `;
+            }
+        }
+
+        // Overlay Prime Implicant Grouping Loops (Splitting contiguous spans across wrap-around edges)
+        if (!solution.isConstant) {
+            solution.implicants.forEach((imp, gIdx) => {
+                const pad = 5 + (gIdx % 3) * 3.5;
+                // Find which rows and columns are covered
+                const coveredRows = [];
+                const coveredCols = [];
+                for (let r = 0; r < rows; r++) {
+                    for (let c = 0; c < cols; c++) {
+                        const mIdx = numVars === 3 ? (r << 2) | gray2[c] : (gray2[r] << 2) | gray2[c];
+                        if (imp.minterms.has(mIdx)) {
+                            if (!coveredRows.includes(r)) coveredRows.push(r);
+                            if (!coveredCols.includes(c)) coveredCols.push(c);
+                        }
+                    }
+                }
+
+                // Helper to split indices into contiguous segments (handles wrap-around like [0, 3])
+                const getSegments = (arr, maxLen) => {
+                    if (arr.length === maxLen) return [[0, maxLen - 1]];
+                    if (arr.length === 1) return [[arr[0], arr[0]]];
+                    // If contains both 0 and maxLen-1, split into wrap-around segments
+                    if (arr.includes(0) && arr.includes(maxLen - 1)) {
+                        return [[0, 0], [maxLen - 1, maxLen - 1]];
+                    }
+                    return [[Math.min(...arr), Math.max(...arr)]];
+                };
+
+                const rowSegs = getSegments(coveredRows, rows);
+                const colSegs = getSegments(coveredCols, cols);
+
+                rowSegs.forEach(([r1, r2]) => {
+                    colSegs.forEach(([c1, c2]) => {
+                        const rx = startX + c1 * cellW + pad;
+                        const ry = startY + r1 * cellH + pad;
+                        const rw = (c2 - c1 + 1) * cellW - pad * 2;
+                        const rh = (r2 - r1 + 1) * cellH - pad * 2;
+                        svg += `
+                            <rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" rx="12"
+                                  fill="${imp.color.fill}" stroke="${imp.color.stroke}" stroke-width="2.2"
+                                  stroke-dasharray="${(rowSegs.length > 1 || colSegs.length > 1) ? '5 3' : 'none'}"
+                                  pointer-events="none"/>
+                        `;
+                    });
+                });
+            });
+        }
+
+        return `<svg viewBox="0 0 ${svgW} ${svgH}" class="w-full max-w-[360px] h-auto select-none">${svg}</svg>`;
+    }
+
+    // =========================================================================
+    // TTL 74xx IC SCHEMATIC GENERATOR (SECTIONS 3 & 4)
+    // =========================================================================
+    function renderGateSymbol(type, x, y, label, active, pinText = '') {
+        const stroke = active ? '#10b981' : '#64748b';
+        const fill = active ? 'rgba(16, 185, 129, 0.16)' : '#0f172a';
+        const textCol = active ? '#34d399' : '#94a3b8';
+
+        let shape = '';
+        if (type === 'NOT') {
+            shape = `
+                <polygon points="0,-12 22,0 0,12" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+                <circle cx="26" cy="0" r="4" fill="#0f172a" stroke="${stroke}" stroke-width="2"/>
+            `;
+        } else if (type === 'AND' || type === 'NAND') {
+            const bubble = type === 'NAND' ? `<circle cx="38" cy="0" r="4" fill="#0f172a" stroke="${stroke}" stroke-width="2"/>` : '';
+            shape = `
+                <path d="M 0,-15 L 18,-15 A 15,15 0 0,1 18,15 L 0,15 Z" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+                ${bubble}
+            `;
+        } else if (type === 'OR' || type === 'NOR') {
+            const bubble = type === 'NOR' ? `<circle cx="40" cy="0" r="4" fill="#0f172a" stroke="${stroke}" stroke-width="2"/>` : '';
+            shape = `
+                <path d="M -2,-15 Q 8,0 -2,15 L 14,15 Q 28,15 35,0 Q 28,-15 14,-15 Z" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+                ${bubble}
+            `;
+        }
+
+        return `
+            <g transform="translate(${x}, ${y})">
+                ${shape}
+                <text x="15" y="3" text-anchor="middle" fill="${textCol}" font-family="JetBrains Mono" font-size="8" font-weight="700">${label}</text>
+                ${pinText ? `<text x="16" y="-19" text-anchor="middle" fill="#64748b" font-family="JetBrains Mono" font-size="7.5">${pinText}</text>` : ''}
+            </g>
+        `;
+    }
+
+    function buildIcSchematicSvg(numVars, solution) {
+        const isSec3 = numVars === 3;
+        const vars = isSec3
+            ? [{ name: 'A', val: appState.in3[0] }, { name: 'B', val: appState.in3[1] }, { name: 'C', val: appState.in3[2] }]
+            : [{ name: 'A', val: appState.in4[0] }, { name: 'B', val: appState.in4[1] }, { name: 'C', val: appState.in4[2] }, { name: 'D', val: appState.in4[3] }];
+
+        const mode = isSec3 ? 'AND_OR' : appState.universalMode; // 'AND_OR' | 'NAND' | 'NOR'
+        const level1GateType = mode === 'AND_OR' ? 'AND' : (mode === 'NAND' ? 'NAND' : 'NOR');
+        const level2GateType = mode === 'AND_OR' ? 'OR' : (mode === 'NAND' ? 'NAND' : 'NOR');
+        const invChipLabel = mode === 'AND_OR' ? '7404' : (mode === 'NAND' ? '7400' : '7402');
+        const l1ChipLabel = mode === 'AND_OR' ? '7408' : (mode === 'NAND' ? '7400' : '7402');
+        const l2ChipLabel = mode === 'AND_OR' ? '7432' : (mode === 'NAND' ? '7400' : '7402');
+
+        // Evaluate output
+        let finalOut = 0;
+        if (solution.isConstant) {
+            finalOut = solution.constVal;
+        } else if (mode === 'NOR') {
+            // POS: product of sums
+            finalOut = solution.implicants.every(imp =>
+                imp.literals.some(lit => {
+                    const vObj = vars.find(v => v.name === lit.varName);
+                    return lit.inverted ? (vObj.val === 0) : (vObj.val === 1);
+                })
+            ) ? 1 : 0;
+        } else {
+            // SOP: sum of products
+            finalOut = solution.implicants.some(imp =>
+                imp.literals.every(lit => {
+                    const vObj = vars.find(v => v.name === lit.varName);
+                    return lit.inverted ? (vObj.val === 0) : (vObj.val === 1);
+                })
+            ) ? 1 : 0;
+        }
+
+        const implicants = solution.isConstant ? [] : solution.implicants;
+        const rowCount = Math.max(implicants.length, 1);
+        const svgW = 680;
+        const svgH = Math.max(335, 110 + rowCount * 66);
+
+        let svg = `
+            <defs>
+                <filter id="icLedGlow" x="-50%" y="-50%" width="200%" height="200%">
+                    <feGaussianBlur stdDeviation="3.5" result="blur"/>
+                    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                </filter>
+            </defs>
+        `;
+
+        // IC Stage Background Boxes
+        svg += `
+            <rect x="135" y="16" width="110" height="${svgH - 32}" rx="10" fill="rgba(15,23,42,0.65)" stroke="#1e293b" stroke-dasharray="4 3"/>
+            <text x="190" y="32" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono" font-size="9.5" font-weight="700">INVERTERS (${invChipLabel})</text>
+
+            <rect x="275" y="16" width="145" height="${svgH - 32}" rx="10" fill="rgba(15,23,42,0.65)" stroke="#1e293b" stroke-dasharray="4 3"/>
+            <text x="347" y="32" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono" font-size="9.5" font-weight="700">STAGE 1 (${l1ChipLabel} ${level1GateType})</text>
+
+            <rect x="445" y="16" width="135" height="${svgH - 32}" rx="10" fill="rgba(15,23,42,0.65)" stroke="#1e293b" stroke-dasharray="4 3"/>
+            <text x="512" y="32" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono" font-size="9.5" font-weight="700">STAGE 2 (${l2ChipLabel} ${level2GateType})</text>
+        `;
+
+        // Vertical Variable Rails (True & Inverted)
+        const railPositions = {};
+        vars.forEach((v, idx) => {
+            const topY = 56 + idx * 66;
+            const trueX = 68 + idx * 16;
+            const invX = 160 + idx * 20;
+            const invVal = v.val ? 0 : 1;
+
+            railPositions[v.name] = { trueX, invX, val: v.val, invVal };
+
+            // Input Switch Pill on Left
+            const swFill = v.val ? 'rgba(16,185,129,0.2)' : '#0f172a';
+            const swStroke = v.val ? '#10b981' : '#475569';
+            const swText = v.val ? '#34d399' : '#94a3b8';
+
+            svg += `
+                <g class="cursor-pointer" onclick="toggleKmapVar(${idx})">
+                    <rect x="10" y="${topY - 14}" width="46" height="28" rx="6" fill="${swFill}" stroke="${swStroke}" stroke-width="1.8"/>
+                    <text x="33" y="${topY + 4}" text-anchor="middle" fill="${swText}" font-family="JetBrains Mono" font-size="11" font-weight="700">${v.name}=${v.val}</text>
+                </g>
+            `;
+
+            // True Bus Line
+            svg += svgWire(`M 56,${topY} L ${trueX},${topY} L ${trueX},${svgH - 24}`, v.val === 1, '#06b6d4', 2);
+            svg += svgNodeDot(trueX, topY, v.val === 1);
+
+            // Feed to Inverter Gate (7404 or NAND/NOR tied inputs)
+            svg += svgWire(`M ${trueX},${topY} L 142,${topY}`, v.val === 1, '#06b6d4', 1.8);
+            const invSymType = mode === 'AND_OR' ? 'NOT' : (mode === 'NAND' ? 'NAND' : 'NOR');
+            svg += renderGateSymbol(invSymType, 142, topY, invChipLabel, invVal === 1);
+
+            // Inverted Bus Line
+            const invOutX = mode === 'AND_OR' ? 172 : 184;
+            svg += svgWire(`M ${invOutX},${topY} L ${invX + 28},${topY} L ${invX + 28},${svgH - 24}`, invVal === 1, '#38bdf8', 2);
+            railPositions[v.name].invRailX = invX + 28;
+        });
+
+        // Handle Constant 0 / Constant 1 Output Case
+        if (solution.isConstant) {
+            const constY = svgH / 2;
+            const constColor = finalOut ? '#f59e0b' : '#475569';
+            svg += svgWire(`M 465,${constY} L 595,${constY}`, finalOut === 1, constColor, 3);
+            svg += `<rect x="425" y="${constY - 16}" width="75" height="32" rx="8" fill="#0f172a" stroke="${constColor}" stroke-width="2"/>`;
+            svg += `<text x="462" y="${constY + 4}" text-anchor="middle" fill="${finalOut ? '#fbbf24' : '#94a3b8'}" font-family="JetBrains Mono" font-size="11" font-weight="700">${finalOut ? '+5V (1)' : 'GND (0)'}</text>`;
+        } else {
+            // Render Level-1 Gates (One per Prime Implicant)
+            const l1Outputs = [];
+
+            implicants.forEach((imp, idx) => {
+                const gy = 68 + idx * 66;
+                // Evaluate Level-1 Gate Output
+                let rawMatch = false;
+                if (mode === 'NOR') {
+                    // Sum term (OR): true if any literal is satisfied
+                    rawMatch = imp.literals.some(lit => {
+                        const v = railPositions[lit.varName];
+                        return lit.inverted ? (v.invVal === 1) : (v.val === 1);
+                    });
+                } else {
+                    // Product term (AND): true if all literals are satisfied
+                    rawMatch = imp.literals.every(lit => {
+                        const v = railPositions[lit.varName];
+                        return lit.inverted ? (v.invVal === 1) : (v.val === 1);
+                    });
+                }
+
+                // In AND-OR mode, Level 1 is non-inverting AND. In NAND or NOR mode, Level 1 is inverting!
+                const l1OutVal = (mode === 'AND_OR') ? (rawMatch ? 1 : 0) : (rawMatch ? 0 : 1);
+                l1Outputs.push({ y: gy, val: l1OutVal, termStr: imp.termStr });
+
+                // Connect literals from vertical buses to Level 1 gate inputs
+                const litCount = Math.max(imp.literals.length, 1);
+                imp.literals.forEach((lit, lIdx) => {
+                    const vRail = railPositions[lit.varName];
+                    const srcX = lit.inverted ? vRail.invRailX : vRail.trueX;
+                    const sigVal = lit.inverted ? vRail.invVal : vRail.val;
+                    const offsetY = litCount === 1 ? 0 : (-10 + (20 / (litCount - 1)) * lIdx);
+                    const pinY = gy + offsetY;
+
+                    svg += svgNodeDot(srcX, pinY, sigVal === 1);
+                    svg += svgWire(`M ${srcX},${pinY} L 315,${pinY}`, sigVal === 1, imp.color.stroke, 1.8);
+                });
+
+                // If single-literal implicant, tie inputs together visually
+                if (imp.literals.length === 1) {
+                    const vRail = railPositions[imp.literals[0].varName];
+                    const sigVal = imp.literals[0].inverted ? vRail.invVal : vRail.val;
+                    svg += svgWire(`M 305,${gy} L 305,${gy + 8} L 315,${gy + 8}`, sigVal === 1, imp.color.stroke, 1.5);
+                }
+
+                svg += renderGateSymbol(level1GateType, 315, gy, l1ChipLabel, l1OutVal === 1, imp.termStr);
+            });
+
+            // Level-2 Output Gate (7432 OR, 7400 NAND, or 7402 NOR)
+            const outY = svgH / 2;
+            const gateOutX = mode === 'AND_OR' ? 350 : 357;
+
+            if (l1Outputs.length === 1 && mode === 'AND_OR') {
+                // Direct buffer to output
+                svg += svgWire(`M ${gateOutX},${l1Outputs[0].y} L 595,${outY}`, finalOut === 1, '#10b981', 2.8);
+            } else {
+                // Connect all Level-1 outputs into Level-2 collector gate
+                l1Outputs.forEach((l1, idx) => {
+                    const spread = l1Outputs.length === 1 ? 0 : (-12 + (24 / (l1Outputs.length - 1)) * idx);
+                    const targetY = outY + spread;
+                    const midX = 432 + idx * 8;
+                    svg += svgWire(`M ${gateOutX},${l1.y} L ${midX},${l1.y} L ${midX},${targetY} L 485,${targetY}`, l1.val === 1, '#06b6d4', 2.2);
+                });
+
+                // If single-literal in NAND/NOR mode, tie second input of final NAND/NOR inverter
+                if (l1Outputs.length === 1) {
+                    svg += svgWire(`M 472,${outY} L 472,${outY + 9} L 485,${outY + 9}`, l1Outputs[0].val === 1, '#06b6d4', 1.8);
+                }
+
+                svg += renderGateSymbol(level2GateType, 485, outY, l2ChipLabel, finalOut === 1, 'OUT Y');
+                const l2EndX = mode === 'AND_OR' ? 520 : 529;
+                svg += svgWire(`M ${l2EndX},${outY} L 595,${outY}`, finalOut === 1, '#10b981', 3);
+            }
+        }
+
+        // Final Output LED Indicator on Right
+        const ledY = svgH / 2;
+        const ledFill = finalOut ? '#10b981' : '#1e293b';
+        const ledStroke = finalOut ? '#6ee7b7' : '#64748b';
+        svg += `
+            <g transform="translate(625, ${ledY})">
+                ${finalOut ? `<circle cx="0" cy="0" r="24" fill="rgba(16,185,129,0.28)"/>` : ''}
+                <circle cx="0" cy="0" r="15" fill="${ledFill}" stroke="${ledStroke}" stroke-width="2.5" ${finalOut ? 'filter="url(#icLedGlow)"' : ''}/>
+                <text x="0" y="4" text-anchor="middle" fill="#ffffff" font-family="JetBrains Mono" font-size="11" font-weight="700">${finalOut}</text>
+                <text x="0" y="28" text-anchor="middle" fill="${finalOut ? '#34d399' : '#94a3b8'}" font-family="JetBrains Mono" font-size="10" font-weight="700">LED Y</text>
+            </g>
+        `;
+
+        return {
+            svg: `<svg viewBox="0 0 ${svgW} ${svgH}" class="w-full h-auto max-h-[410px] select-none">${svg}</svg>`,
+            finalOut
+        };
+    }
+
+    // =========================================================================
+    // K-MAP INTERACTION HANDLERS (SECTIONS 3 & 4)
+    // =========================================================================
+    function toggleKmapCell(idx) {
+        const arr = appState.section === 3 ? appState.kmap3 : appState.kmap4;
+        const cur = arr[idx];
+        arr[idx] = cur === 0 ? 1 : (cur === 1 ? 'X' : 0);
+        if (appState.section === 3) appState.preset3 = 'CUSTOM';
+        else appState.preset4 = 'CUSTOM';
+        renderAll();
+    }
+
+    function applyKmapPreset(presetId) {
+        if (appState.section === 3) {
+            const p = PRESETS_3.find(item => item.id === presetId);
+            if (p) {
+                appState.preset3 = presetId;
+                appState.kmap3 = [...p.vals];
+            }
+        } else {
+            const p = PRESETS_4.find(item => item.id === presetId);
+            if (p) {
+                appState.preset4 = presetId;
+                appState.kmap4 = [...p.vals];
+            }
+        }
+        renderAll();
+    }
+
+    function setUniversalMode(mode) {
+        appState.universalMode = mode;
+        renderAll();
+    }
+
+    function toggleKmapVar(varIdx) {
+        if (appState.section === 3) {
+            appState.in3[varIdx] = appState.in3[varIdx] ? 0 : 1;
+        } else {
+            appState.in4[varIdx] = appState.in4[varIdx] ? 0 : 1;
+        }
+        renderAll();
+    }
+
+    function setKmapMinterm(mIdx) {
+        if (appState.section === 3) {
+            appState.in3 = [(mIdx >> 2) & 1, (mIdx >> 1) & 1, mIdx & 1];
+        } else {
+            appState.in4 = [(mIdx >> 3) & 1, (mIdx >> 2) & 1, (mIdx >> 1) & 1, mIdx & 1];
+        }
+        renderAll();
+    }
+
+    function stepKmapInput() {
+        if (appState.section === 3) {
+            const cur = (appState.in3[0] << 2) | (appState.in3[1] << 1) | appState.in3[2];
+            setKmapMinterm((cur + 1) % 8);
+        } else {
+            const cur = (appState.in4[0] << 3) | (appState.in4[1] << 2) | (appState.in4[2] << 1) | appState.in4[3];
+            setKmapMinterm((cur + 1) % 16);
+        }
+    }
+
+    function resetKmapInputs() {
+        if (appState.section === 3) appState.in3 = [0, 0, 0];
+        else appState.in4 = [0, 0, 0, 0];
+        renderAll();
+    }
+
+    // =========================================================================
+    // UI STATE & RENDERING UPDATES
+    // =========================================================================
+    function selectSection(secNum) {
+        appState.section = secNum;
+        const tabs = [
+            { el: document.getElementById('sec1Tab'), num: 1, active: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40' },
+            { el: document.getElementById('sec2Tab'), num: 2, active: 'bg-amber-500/15 text-amber-300 border-amber-500/40' },
+            { el: document.getElementById('sec3Tab'), num: 3, active: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40' },
+            { el: document.getElementById('sec4Tab'), num: 4, active: 'bg-purple-500/15 text-purple-300 border-purple-500/40' }
+        ];
+
+        tabs.forEach(t => {
+            if (t.num === secNum) {
+                t.el.className = `px-2.5 py-2 rounded-lg text-[11px] sm:text-xs font-semibold transition flex items-center justify-center gap-1.5 border shadow-sm ${t.active}`;
+            } else {
+                t.el.className = 'px-2.5 py-2 rounded-lg text-[11px] sm:text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-400 hover:text-slate-200 border border-transparent';
+            }
+        });
+
+        const discreteView = document.getElementById('discreteLabView');
+        const kmapView = document.getElementById('kmapLabView');
+        if (secNum === 1 || secNum === 2) {
+            discreteView.classList.remove('hidden');
+            kmapView.classList.add('hidden');
+            kmapView.classList.remove('flex');
+        } else {
+            discreteView.classList.add('hidden');
+            kmapView.classList.remove('hidden');
+            kmapView.classList.add('flex');
+        }
+
+        renderAll();
+    }
+
+    function selectGate(gateName) {
+        appState.gate = gateName;
+        renderAll();
+    }
+
+    function toggleSwitch(whichKey) {
+        appState[whichKey] = appState[whichKey] ? 0 : 1;
+        renderAll();
+    }
+
+    function setInputs(a, b) {
+        appState.swA = a;
+        appState.swB = b;
+        renderAll();
+    }
+
+    function resetSwitches() {
+        appState.swA = 0;
+        appState.swB = 0;
+        renderAll();
+    }
+
+    function renderGateButtons() {
+        const container = document.getElementById('gateButtonsContainer');
+        if (appState.section === 1 || appState.section === 2) {
+            const isSec2 = appState.section === 2;
+            const activeClass = isSec2
+                ? 'bg-amber-500 text-slate-950 font-bold shadow-[0_0_12px_rgba(245,158,11,0.35)]'
+                : 'bg-cyan-400 text-slate-950 font-bold shadow-[0_0_12px_rgba(34,211,238,0.35)]';
+
+            container.innerHTML = GATES.map((g, idx) => {
+                const isActive = appState.gate === g;
+                return `
+                    <button onclick="selectGate('${g}')" class="px-3 py-1.5 rounded-lg text-xs font-mono transition ${isActive ? activeClass : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700 border border-slate-700/70'}">
+                        ${idx + 1}. ${g}
+                    </button>
+                `;
+            }).join('');
+        } else {
+            const presets = appState.section === 3 ? PRESETS_3 : PRESETS_4;
+            const activePreset = appState.section === 3 ? appState.preset3 : appState.preset4;
+            const activeClass = appState.section === 3
+                ? 'bg-emerald-400 text-slate-950 font-bold shadow-[0_0_12px_rgba(52,211,153,0.35)]'
+                : 'bg-purple-400 text-slate-950 font-bold shadow-[0_0_12px_rgba(192,132,252,0.35)]';
+
+            container.innerHTML = presets.map(p => {
+                const isActive = activePreset === p.id;
+                return `
+                    <button onclick="applyKmapPreset('${p.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-mono transition ${isActive ? activeClass : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700 border border-slate-700/70'}">
+                        ${p.name}
+                    </button>
+                `;
+            }).join('');
+        }
+    }
+
+    function renderKmapWorkbench() {
+        const isSec3 = appState.section === 3;
+        const numVars = isSec3 ? 3 : 4;
+        const cells = isSec3 ? appState.kmap3 : appState.kmap4;
+        const targetVal = (!isSec3 && appState.universalMode === 'NOR') ? 0 : 1;
+
+        const solution = solveKMap(cells, numVars, targetVal);
+
+        // Update Top Banner & Universal Mode Toggle
+        const badge = document.getElementById('kmapSectionBadge');
+        const toggleBox = document.getElementById('universalModeToggle');
+
+        if (isSec3) {
+            badge.textContent = 'SECTION 3 • 74LS04 (NOT) + 74LS08 (AND) + 74LS32 (OR)';
+            badge.className = 'text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+            document.getElementById('kmapTitle').textContent = '3-Variable K-Map Implementation using AND-OR ICs';
+            document.getElementById('kmapSubtitle').textContent = 'Minimizes 3-variable SOP expressions using Prime Implicant grouping and synthesizes with 7404, 7408, and 7432 TTL ICs.';
+            toggleBox.classList.add('hidden');
+            document.getElementById('icDiagramHeader').textContent = 'Live IC Gate-Level Implementation (7404 • 7408 • 7432)';
+        } else {
+            const isNand = appState.universalMode === 'NAND';
+            badge.textContent = isNand ? 'SECTION 4 • 74LS00 QUAD 2-INPUT NAND UNIVERSAL IC' : 'SECTION 4 • 74LS02 QUAD 2-INPUT NOR UNIVERSAL IC';
+            badge.className = 'text-[11px] font-mono px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30';
+            document.getElementById('kmapTitle').textContent = isNand
+                ? '4-Variable K-Map Implementation using 7400 NAND-Only ICs'
+                : '4-Variable K-Map Implementation using 7402 NOR-Only ICs';
+            document.getElementById('kmapSubtitle').textContent = isNand
+                ? 'Groups 1s into minimized SOP and applies De Morgan’s Theorem to build a pure 2-level NAND-NAND network using 74LS00 ICs.'
+                : 'Groups 0s into minimized POS and applies De Morgan’s Theorem to build a pure 2-level NOR-NOR network using 74LS02 ICs.';
+            toggleBox.classList.remove('hidden');
+
+            document.getElementById('btnModeNand').className = isNand
+                ? 'px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition'
+                : 'px-3 py-1.5 rounded-lg text-xs font-mono font-bold text-slate-400 hover:text-white border border-transparent transition';
+            document.getElementById('btnModeNor').className = !isNand
+                ? 'px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 transition'
+                : 'px-3 py-1.5 rounded-lg text-xs font-mono font-bold text-slate-400 hover:text-white border border-transparent transition';
+            document.getElementById('icDiagramHeader').textContent = isNand
+                ? 'Live Universal NAND-Only IC Schematic (74LS00)'
+                : 'Live Universal NOR-Only IC Schematic (74LS02)';
+        }
+
+        // Render K-Map Grid
+        document.getElementById('kmapGridContainer').innerHTML = renderKmapSvg(numVars, solution);
+
+        // Boolean & De Morgan Algebraic Conversion Display
+        const minLabel = document.getElementById('minimizedLabel');
+        const minExpr = document.getElementById('minimizedExprText');
+        const maxtermBox = document.getElementById('maxtermSummaryBox');
+        const maxtermText = document.getElementById('maxtermNotationText');
+        const algLabel = document.getElementById('icAlgebraLabel');
+        const algText = document.getElementById('icAlgebraText');
+        const badgesBox = document.getElementById('primeImplicantBadges');
+
+        // Helper to format a single maxterm M_k = (A + B + C + D) where bit 1 -> complemented literal
+        const formatCanonicalMaxterm = (mIdx) => {
+            const varNames = ['A', 'B', 'C', 'D'];
+            const parts = varNames.map((v, idx) => {
+                const bit = (mIdx >> (3 - idx)) & 1;
+                return bit === 1 ? `${v}'` : v;
+            });
+            return `(${parts.join(' + ')})`;
+        };
+
+        if (!isSec3) {
+            const zeroIndices = [];
+            const dontCareIndices = [];
+            for (let i = 0; i < 16; i++) {
+                if (cells[i] === 0) zeroIndices.push(i);
+                else if (cells[i] === 'X') dontCareIndices.push(i);
+            }
+            const posSolution = solveKMap(cells, 4, 0);
+            const posExpr = posSolution.isConstant
+                ? `${posSolution.constVal}`
+                : posSolution.implicants.map(imp => imp.termStr).join(' · ');
+            const piStr = zeroIndices.length > 0 ? `ΠM(${zeroIndices.join(', ')})` : 'ΠM(∅)';
+            const dStr = dontCareIndices.length > 0 ? ` + d(${dontCareIndices.join(', ')})` : '';
+
+            maxtermBox.classList.remove('hidden');
+            maxtermText.textContent = `Y = ${piStr}${dStr}  |  POS: Y = ${posExpr}`;
+        } else {
+            maxtermBox.classList.add('hidden');
+        }
+
+        if (solution.isConstant) {
+            minLabel.textContent = 'Minimized Boolean Function';
+            minExpr.textContent = `Y = ${solution.constVal} (Constant ${solution.constVal ? 'HIGH / VCC' : 'LOW / GND'})`;
+            algLabel.textContent = 'Hardware Tie-Off';
+            algText.textContent = solution.constVal ? 'Tie Output Directly to +5V VCC' : 'Tie Output Directly to GND (0V)';
+            badgesBox.innerHTML = `<span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300">No logic gates required</span>`;
+        } else if (isSec3) {
+            const sop = solution.implicants.map(i => i.termStr).join(' + ');
+            minLabel.textContent = 'Minimized Sum-of-Products (SOP)';
+            minExpr.textContent = `Y = ${sop}`;
+            algLabel.textContent = '7404 (NOT) → 7408 (AND) → 7432 (OR) Expression';
+            algText.textContent = `Y = ${solution.implicants.map(i => `(${i.termStr})`).join(' + ')}`;
+            badgesBox.innerHTML = solution.implicants.map((imp, idx) => `
+                <span class="text-[11px] font-mono px-2 py-0.5 rounded border ${imp.color.badgeBg}">
+                    P${idx + 1}: ${imp.termStr}
+                </span>
+            `).join('');
+        } else if (appState.universalMode === 'NAND') {
+            const sop = solution.implicants.map(i => i.termStr).join(' + ');
+            const nandForm = solution.implicants.length === 1
+                ? `Y = ((${solution.implicants[0].termStr})′)′`
+                : `Y = [ ${solution.implicants.map(i => `(${i.termStr})′`).join(' · ')} ]′`;
+            minLabel.textContent = 'Minimized SOP (Grouping 1s)';
+            minExpr.textContent = `Y = ${sop}`;
+            algLabel.textContent = 'De Morgan NAND-NAND Equivalent (74LS00 Only)';
+            algText.textContent = nandForm;
+            badgesBox.innerHTML = solution.implicants.map((imp, idx) => `
+                <span class="text-[11px] font-mono px-2 py-0.5 rounded border ${imp.color.badgeBg}">
+                    NAND${idx + 1}: (${imp.termStr})′
+                </span>
+            `).join('');
+        } else {
+            const pos = solution.implicants.map(i => i.termStr).join(' · ');
+            const norForm = solution.implicants.length === 1
+                ? `Y = (${solution.implicants[0].termStr}′)′`
+                : `Y = [ ${solution.implicants.map(i => `${i.termStr}′`).join(' + ')} ]′`;
+            minLabel.textContent = 'Minimized POS (Grouping 0s)';
+            minExpr.textContent = `Y = ${pos}`;
+            algLabel.textContent = 'De Morgan NOR-NOR Equivalent (74LS02 Only)';
+            algText.textContent = norForm;
+            badgesBox.innerHTML = solution.implicants.map((imp, idx) => `
+                <span class="text-[11px] font-mono px-2 py-0.5 rounded border ${imp.color.badgeBg}">
+                    NOR${idx + 1}: ${imp.termStr}′
+                </span>
+            `).join('');
+        }
+
+        // Render IC Schematic
+        const { svg, finalOut } = buildIcSchematicSvg(numVars, solution);
+        document.getElementById('icSchematicStage').innerHTML = svg;
+
+        // Output Indicator Pill
+        const kOutLabel = document.getElementById('kmapOutputLabel');
+        const kOutDot = document.getElementById('kmapOutputDot');
+        if (finalOut) {
+            kOutLabel.textContent = '1 (HIGH • +5V)';
+            kOutLabel.className = 'text-sm font-mono font-bold text-emerald-400';
+            kOutDot.className = 'w-4 h-4 rounded-full bg-emerald-400 border border-emerald-200 shadow-[0_0_14px_#10b981] transition-all duration-200';
+        } else {
+            kOutLabel.textContent = '0 (LOW • 0V)';
+            kOutLabel.className = 'text-sm font-mono font-bold text-slate-500';
+            kOutDot.className = 'w-4 h-4 rounded-full bg-slate-800 border border-slate-600 transition-all duration-200';
+        }
+
+        // Input Switch Controls & Active Minterm Badge
+        const vars = isSec3 ? ['A', 'B', 'C'] : ['A', 'B', 'C', 'D'];
+        const vals = isSec3 ? appState.in3 : appState.in4;
+        const activeM = isSec3
+            ? (vals[0] << 2) | (vals[1] << 1) | vals[2]
+            : (vals[0] << 3) | (vals[1] << 2) | (vals[2] << 1) | vals[3];
+
+        document.getElementById('activeMintermBadge').textContent = `Active Input: m${activeM} (${vals.join('')})`;
+        document.getElementById('kmapInputSwitches').innerHTML = vars.map((v, idx) => `
+            <button onclick="toggleKmapVar(${idx})" class="flex items-center gap-2 px-3 py-1.5 rounded-xl border font-mono text-xs font-bold transition ${vals[idx] ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300' : 'bg-slate-950 border-slate-700 text-slate-400 hover:text-white'}">
+                <span class="w-2 h-2 rounded-full ${vals[idx] ? 'bg-emerald-400 shadow-[0_0_8px_#10b981]' : 'bg-slate-600'}"></span>
+                <span>${v} = ${vals[idx]}</span>
+            </button>
+        `).join('');
+
+        // IC Package Summary
+        const pkgBox = document.getElementById('icPackageSummary');
+        if (isSec3) {
+            pkgBox.innerHTML = `
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 flex justify-between items-center">
+                    <div><span class="font-mono font-bold text-cyan-300">IC 74LS04</span> — Hex Inverter (NOT)</div>
+                    <span class="text-[10px] font-mono text-slate-400">Pin 14: +5V | Pin 7: GND</span>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 flex justify-between items-center">
+                    <div><span class="font-mono font-bold text-emerald-300">IC 74LS08</span> — Quad 2-Input AND</div>
+                    <span class="text-[10px] font-mono text-slate-400">Product Terms (P1..Pn)</span>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 flex justify-between items-center">
+                    <div><span class="font-mono font-bold text-amber-300">IC 74LS32</span> — Quad 2-Input OR</div>
+                    <span class="text-[10px] font-mono text-slate-400">Final Sum Output (Y)</span>
+                </div>
+            `;
+        } else if (appState.universalMode === 'NAND') {
+            const totalGates = solution.isConstant ? 0 : (4 + solution.implicants.length + (solution.implicants.length > 1 ? 1 : 0));
+            const icCount = Math.max(1, Math.ceil(totalGates / 4));
+            pkgBox.innerHTML = `
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 flex justify-between items-center">
+                    <div><span class="font-mono font-bold text-cyan-300">IC 74LS00</span> — Quad 2-Input NAND</div>
+                    <span class="text-[10px] font-mono text-emerald-400">${icCount}× Chip(s) • ${totalGates} Gates</span>
+                </div>
+                <div class="text-[11px] text-slate-400 px-1">
+                    • Tied-input 7400 NAND gates act as inverters for A′, B′, C′, D′.<br>
+                    • 2-level NAND-NAND structure eliminates separate AND &amp; OR ICs.
+                </div>
+            `;
+        } else {
+            const totalGates = solution.isConstant ? 0 : (4 + solution.implicants.length + (solution.implicants.length > 1 ? 1 : 0));
+            const icCount = Math.max(1, Math.ceil(totalGates / 4));
+            pkgBox.innerHTML = `
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 flex justify-between items-center">
+                    <div><span class="font-mono font-bold text-amber-300">IC 74LS02</span> — Quad 2-Input NOR</div>
+                    <span class="text-[10px] font-mono text-emerald-400">${icCount}× Chip(s) • ${totalGates} Gates</span>
+                </div>
+                <div class="text-[11px] text-slate-400 px-1">
+                    • Tied-input 7402 NOR gates act as inverters for POS literals.<br>
+                    • 2-level NOR-NOR structure implements Product-of-Sums directly.
+                </div>
+            `;
+        }
+
+        // Synchronized Truth Table (8 rows for Sec 3, 16 rows for Sec 4)
+        const totalRows = 1 << numVars;
+        let headCols = isSec3
+            ? '<th class="py-2">m</th><th class="py-2">A</th><th class="py-2">B</th><th class="py-2">C</th><th class="py-2">K-Map</th><th class="py-2 text-emerald-400">IC Out (Y)</th>'
+            : '<th class="py-2">m</th><th class="py-2">A</th><th class="py-2">B</th><th class="py-2">C</th><th class="py-2">D</th><th class="py-2">K-Map</th><th class="py-2 text-purple-300">Maxterm</th><th class="py-2 text-emerald-400">IC Out (Y)</th>';
+
+        let bodyRows = '';
+        for (let m = 0; m < totalRows; m++) {
+            const bits = isSec3
+                ? [(m >> 2) & 1, (m >> 1) & 1, m & 1]
+                : [(m >> 3) & 1, (m >> 2) & 1, (m >> 1) & 1, m & 1];
+
+            // Evaluate minimized circuit at minterm m
+            let rowOut = 0;
+            if (solution.isConstant) {
+                rowOut = solution.constVal;
+            } else if (!isSec3 && appState.universalMode === 'NOR') {
+                rowOut = solution.implicants.every(imp =>
+                    imp.literals.some(lit => {
+                        const bIdx = vars.indexOf(lit.varName);
+                        return lit.inverted ? (bits[bIdx] === 0) : (bits[bIdx] === 1);
+                    })
+                ) ? 1 : 0;
+            } else {
+                rowOut = solution.implicants.some(imp =>
+                    imp.literals.every(lit => {
+                        const bIdx = vars.indexOf(lit.varName);
+                        return lit.inverted ? (bits[bIdx] === 0) : (bits[bIdx] === 1);
+                    })
+                ) ? 1 : 0;
+            }
+
+            const isCurrent = m === activeM;
+            const kVal = cells[m];
+            const maxtermCell = !isSec3
+                ? `<td class="py-1.5 text-[11px] ${rowOut === 0 ? 'text-purple-300 font-semibold' : 'text-slate-500'}">M${m}: ${formatCanonicalMaxterm(m)}</td>`
+                : '';
+
+            bodyRows += `
+                <tr onclick="setKmapMinterm(${m})" class="cursor-pointer transition border-t border-slate-800/80 ${isCurrent ? 'bg-cyan-500/20 text-white font-bold' : 'text-slate-400 hover:bg-slate-800/50'}">
+                    <td class="py-1.5 text-slate-500">m${m}</td>
+                    ${bits.map(b => `<td class="py-1.5">${b}</td>`).join('')}
+                    <td class="py-1.5 ${kVal === 'X' ? 'text-amber-400' : ''}">${kVal}</td>
+                    ${maxtermCell}
+                    <td class="py-1.5 ${rowOut ? 'text-emerald-400 font-bold' : 'text-slate-500'}">${rowOut}</td>
+                </tr>
+            `;
+        }
+
+        document.getElementById('kmapTruthTable').innerHTML = `
+            <thead class="bg-slate-950 text-slate-300 sticky top-0"><tr>${headCols}</tr></thead>
+            <tbody>${bodyRows}</tbody>
+        `;
+    }
+
+    function renderTactileControls(spec) {
+        const container = document.getElementById('tactileControls');
+        if (!container) return;
+
+        const makeSwBtn = (label, key, val) => `
+            <button onclick="toggleSwitch('${key}')" class="flex items-center gap-2 px-3.5 py-1.5 rounded-xl border font-mono text-xs font-bold transition ${val ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300 shadow-[0_0_10px_rgba(16,185,129,0.2)]' : 'bg-slate-950 border-slate-700 text-slate-400 hover:text-white'}">
+                <span class="w-2.5 h-2.5 rounded-full ${val ? 'bg-emerald-400 shadow-[0_0_8px_#10b981]' : 'bg-slate-600'}"></span>
+                <span>${label}: ${val ? 'CLOSED (1)' : 'OPEN (0)'}</span>
+            </button>
+        `;
+
+        if (spec.singleInput) {
+            container.innerHTML = makeSwBtn('SW A', 'swA', appState.swA);
+        } else {
+            container.innerHTML = makeSwBtn('SW A', 'swA', appState.swA) + makeSwBtn('SW B', 'swB', appState.swB);
+        }
+    }
+
+    function renderTelemetry(spec, out) {
+        const grid = document.getElementById('telemetryGrid');
+        if (!grid) return;
+
+        const isTransistor = appState.section === 2;
+        const ledCurrent = out ? '≈ 9.1 mA' : '0.0 mA';
+        const vOut = out ? (isTransistor ? '≈ 4.8V' : '≈ 5.0V') : (isTransistor ? '≈ 0.2V' : '0.0V');
+
+        const items = spec.singleInput
+            ? [
+                { label: 'INPUT A', val: appState.swA ? '+5.0V (1)' : '0.0V (0)', col: appState.swA ? 'text-emerald-400' : 'text-slate-400' },
+                { label: isTransistor ? 'Q1 STATE' : 'SW A PATH', val: isTransistor ? (appState.swA ? 'SAT ON' : 'CUTOFF') : (appState.swA ? 'SHUNTED' : 'OPEN'), col: appState.swA ? 'text-cyan-300' : 'text-slate-400' },
+                { label: 'OUTPUT Y', val: vOut, col: out ? 'text-emerald-400' : 'text-rose-400' },
+                { label: 'LED CURRENT', val: ledCurrent, col: out ? 'text-amber-300' : 'text-slate-500' }
+            ]
+            : [
+                { label: 'INPUT A', val: appState.swA ? '+5.0V (1)' : '0.0V (0)', col: appState.swA ? 'text-emerald-400' : 'text-slate-400' },
+                { label: 'INPUT B', val: appState.swB ? '+5.0V (1)' : '0.0V (0)', col: appState.swB ? 'text-emerald-400' : 'text-slate-400' },
+                { label: 'OUTPUT Y', val: vOut, col: out ? 'text-emerald-400' : 'text-rose-400' },
+                { label: 'LED CURRENT', val: ledCurrent, col: out ? 'text-amber-300' : 'text-slate-500' }
+            ];
+
+        grid.innerHTML = items.map(it => `
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5">
+                <div class="text-[10px] text-slate-500">${it.label}</div>
+                <div class="text-xs font-bold mt-0.5 ${it.col}">${it.val}</div>
+            </div>
+        `).join('');
+    }
+
+    function renderTruthTable(spec) {
+        const table = document.getElementById('truthTable');
+        if (!table) return;
+
+        if (spec.singleInput) {
+            const rows = [0, 1].map(a => {
+                const y = spec.eval(a, 0);
+                const active = appState.swA === a;
+                return `
+                    <tr onclick="setInputs(${a}, 0)" class="cursor-pointer transition border-t border-slate-800/80 ${active ? 'bg-cyan-500/20 text-white font-bold' : 'text-slate-400 hover:bg-slate-800/50'}">
+                        <td class="py-2">${a}</td>
+                        <td class="py-2 ${y ? 'text-emerald-400 font-bold' : 'text-slate-500'}">${y}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            table.innerHTML = `
+                <thead class="bg-slate-950 text-slate-300"><tr><th class="py-2">A</th><th class="py-2 text-emerald-400">Y</th></tr></thead>
+                <tbody>${rows}</tbody>
+            `;
+            return;
+        }
+
+        const combos = [[0, 0], [0, 1], [1, 0], [1, 1]];
+        const rows = combos.map(([a, b]) => {
+            const y = spec.eval(a, b);
+            const active = appState.swA === a && appState.swB === b;
+            return `
+                <tr onclick="setInputs(${a}, ${b})" class="cursor-pointer transition border-t border-slate-800/80 ${active ? 'bg-cyan-500/20 text-white font-bold' : 'text-slate-400 hover:bg-slate-800/50'}">
+                    <td class="py-2">${a}</td>
+                    <td class="py-2">${b}</td>
+                    <td class="py-2 ${y ? 'text-emerald-400 font-bold' : 'text-slate-500'}">${y}</td>
+                </tr>
+            `;
+        }).join('');
+
+        table.innerHTML = `
+            <thead class="bg-slate-950 text-slate-300"><tr><th class="py-2">A</th><th class="py-2">B</th><th class="py-2 text-emerald-400">Y</th></tr></thead>
+            <tbody>${rows}</tbody>
+        `;
+    }
+
+    function renderAll() {
+        renderGateButtons();
+
+        if (appState.section === 3 || appState.section === 4) {
+            renderKmapWorkbench();
+            return;
+        }
+
+        const spec = CIRCUIT_DATA[appState.section][appState.gate];
+        const out = spec.eval(appState.swA, appState.swB);
+
+        // Update Header & Badges
+        const badge = document.getElementById('badgeSection');
+        if (appState.section === 1) {
+            badge.textContent = 'SECTION 1 • SWITCH LOGIC';
+            badge.className = 'text-[11px] font-mono px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30';
+        } else {
+            badge.textContent = 'SECTION 2 • TRANSISTOR RTL';
+            badge.className = 'text-[11px] font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        }
+
+        document.getElementById('circuitTitle').textContent = spec.title;
+        document.getElementById('circuitSubtitle').textContent = spec.subtitle;
+        document.getElementById('booleanExprPill').textContent = spec.expr;
+
+        // Output Indicator Pill
+        const outLabel = document.getElementById('outputStateLabel');
+        const outDot = document.getElementById('outputIndicatorDot');
+        if (out) {
+            outLabel.textContent = '1 (LED ON)';
+            outLabel.className = 'text-sm font-mono font-bold text-emerald-400';
+            outDot.className = 'w-4 h-4 rounded-full bg-emerald-400 border border-emerald-200 shadow-[0_0_14px_#10b981] transition-all duration-200';
+        } else {
+            outLabel.textContent = '0 (LED OFF)';
+            outLabel.className = 'text-sm font-mono font-bold text-slate-500';
+            outDot.className = 'w-4 h-4 rounded-full bg-slate-800 border border-slate-600 transition-all duration-200';
+        }
+
+        // Render SVG Schematic
+        document.getElementById('svgStage').innerHTML = buildSvgDiagram();
+
+        // Render Live Explanation
+        document.getElementById('liveExplanation').textContent = spec.explain(appState.swA, appState.swB, out);
+
+        // Render BOM
+        document.getElementById('bomList').innerHTML = spec.bom.map(item => `
+            <li class="flex items-start gap-2">
+                <span class="text-cyan-400 mt-0.5">•</span>
+                <span>${item}</span>
+            </li>
+        `).join('');
+
+        renderGateButtons();
+        renderTactileControls(spec);
+        renderTelemetry(spec, out);
+        renderTruthTable(spec);
+    }
+
+    // Initialize App
+    window.onload = function () {
+        selectSection(1);
+    };
+    </script>
+</body>
+</html>
